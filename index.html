@@ -1,0 +1,814 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#faf2df">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="四字熟語">
+<title>四字熟語クロスワード</title>
+<style>
+  :root{
+    --bg:#faf2df;
+    --panel:#fffaf0;
+    --ink:#33302a;
+    --sub:#7a7263;
+    --indigo:#2b3a67;
+    --blocked:#ddd3ba;
+    --cell:#fffdf7;
+    --cell-border:#c9bfa5;
+    --sel-entry:#f8e3ac;
+    --sel-cell:#f0c24e;
+    --wrong:#f5c6c6;
+    --wrong-ink:#8c2f2f;
+    --btn:#2b3a67;
+    --btn-ink:#fff8ea;
+    --btn-sub:#efe6cf;
+    --card-border:#d8cdb2;
+    --active-card:#f3ead2;
+    --tile:#fffdf7;
+    --tile-border:#b8a97f;
+    --shadow:0 2px 10px rgba(90,70,30,.10);
+    --tile-shadow:0 2px 0 rgba(120,95,40,.35);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1d1b28;
+      --panel:#272436;
+      --ink:#f0ead8;
+      --sub:#b3ab97;
+      --indigo:#a9b8ec;
+      --blocked:#17151f;
+      --cell:#2e2b3f;
+      --cell-border:#4a4560;
+      --sel-entry:#5c4d22;
+      --sel-cell:#a07d1e;
+      --wrong:#6e3535;
+      --wrong-ink:#ffd9d9;
+      --btn:#46579b;
+      --btn-ink:#f5f1e2;
+      --btn-sub:#37334c;
+      --card-border:#45405c;
+      --active-card:#3a3550;
+      --tile:#322e47;
+      --tile-border:#5a5478;
+      --shadow:none;
+      --tile-shadow:0 2px 0 rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Yu Gothic",Meiryo,system-ui,sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  main{max-width:560px;margin:0 auto;padding:14px 14px 36px}
+  header{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 2px 12px}
+  h1{font-size:19px;margin:0;letter-spacing:.04em;color:var(--indigo);
+     font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif}
+  .face{font-size:13px;color:var(--sub)}
+  .award{font-size:17px;color:#c9920e;line-height:1}
+  .award:empty{display:none}
+
+  /* clue cards */
+  .cards{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:10px}
+  @media (min-width:640px){.cards.two{grid-template-columns:1fr 1fr}}
+  .card{
+    text-align:left;width:100%;cursor:pointer;
+    background:var(--panel);color:var(--ink);
+    border:1.5px solid var(--card-border);border-radius:12px;
+    padding:10px 12px;font:inherit;box-shadow:var(--shadow);
+    min-height:44px;
+  }
+  .card.active{border-color:var(--indigo);background:var(--active-card)}
+  .card .label{font-size:12px;font-weight:700;color:var(--indigo);letter-spacing:.06em;margin-bottom:3px}
+  .card .meaning{font-size:14.5px;line-height:1.55}
+  .card .reading{margin-top:6px;font-size:14px;color:var(--indigo);font-weight:700}
+  .card .reading::before{content:"読み：";font-weight:400;font-size:12px;color:var(--sub)}
+
+  button{font:inherit;cursor:pointer}
+  .btn{
+    min-height:48px;padding:0 16px;border-radius:12px;border:1.5px solid transparent;
+    background:var(--btn);color:var(--btn-ink);font-size:15px;font-weight:700;white-space:nowrap;
+  }
+  .btn.sub{background:var(--btn-sub);color:var(--ink);border-color:var(--card-border)}
+  .btn:active{transform:translateY(1px)}
+  .btn[aria-pressed="true"]{background:var(--btn);color:var(--btn-ink);border-color:var(--btn)}
+  .btn:disabled{opacity:.38;cursor:default}
+  .btn:disabled:active{transform:none}
+
+  .hint-row{display:flex;gap:8px;margin-bottom:10px}
+  .hint-row .btn{flex:1}
+
+  /* board */
+  .board-wrap{display:flex;justify-content:center}
+  .board{
+    display:grid;
+    width:min(100%,520px);
+    border:2px solid var(--indigo);border-radius:6px;overflow:hidden;
+    background:var(--blocked);
+  }
+  .cell{
+    position:relative;border:0;padding:0;margin:0;
+    background:var(--cell);color:var(--ink);
+    border-right:1px solid var(--cell-border);border-bottom:1px solid var(--cell-border);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    display:flex;align-items:center;justify-content:center;
+    min-height:0;min-width:0;
+  }
+  .cell.blocked{background:var(--blocked);cursor:default}
+  .cell.in-entry{background:var(--sel-entry)}
+  .cell.sel{background:var(--sel-cell)}
+  .cell.wrong{background:var(--wrong);color:var(--wrong-ink)}
+  .cell .num{
+    position:absolute;top:1px;left:3px;font-size:10px;line-height:1.2;
+    color:var(--sub);font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans",sans-serif;
+    pointer-events:none;
+  }
+  .cell .ch{font-size:clamp(17px,6.2vw,30px);line-height:1;pointer-events:none}
+  @keyframes snap{
+    0%{transform:scale(1.28)}
+    55%{transform:scale(.94)}
+    100%{transform:scale(1)}
+  }
+  .cell.snap .ch{animation:snap .28s ease-out}
+  @media (prefers-reduced-motion: reduce){
+    .cell.snap .ch{animation:none}
+  }
+
+  /* tile palette */
+  .palette-head{display:flex;align-items:baseline;gap:8px;margin:16px 2px 4px}
+  .palette-head h2{margin:0}
+  .palette-guide{font-size:13px;color:var(--sub);margin:0 2px 8px;min-height:19px}
+  .palette-guide strong{color:var(--indigo)}
+  .palette{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(47px,1fr));gap:8px;
+  }
+  .tile{
+    height:52px;border-radius:10px;padding:0;
+    background:var(--tile);color:var(--ink);
+    border:1.5px solid var(--tile-border);
+    box-shadow:var(--tile-shadow);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;
+    font-size:24px;line-height:1;
+    display:flex;align-items:center;justify-content:center;
+    -webkit-tap-highlight-color:transparent;
+    touch-action:manipulation;
+  }
+  .tile.picked{
+    background:var(--btn);color:var(--btn-ink);border-color:var(--btn);
+    transform:translateY(-3px) scale(1.07);
+  }
+  .tile.used{opacity:.22;box-shadow:none;cursor:default}
+
+  .message{min-height:26px;margin:14px 2px 4px;font-size:15px;line-height:1.6;text-align:center}
+  .message strong{color:var(--indigo)}
+
+  .actions{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0 22px}
+  .actions .btn{flex:1;max-width:170px}
+
+  h2{font-size:15px;color:var(--indigo);margin:20px 2px 8px;letter-spacing:.05em}
+  .clue-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+  .clue-list button{
+    width:100%;text-align:left;background:var(--panel);color:var(--ink);
+    border:1.5px solid var(--card-border);border-radius:10px;
+    padding:10px 12px;font-size:14.5px;line-height:1.55;min-height:44px;
+  }
+  .clue-list button.active{border-color:var(--indigo);background:var(--active-card)}
+  .clue-list .n{font-weight:700;color:var(--indigo);margin-right:8px}
+  .clue-list .ans{display:block;margin-top:5px;font-weight:700;color:var(--indigo);
+    font-family:"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;font-size:16px}
+
+  /* face navigation */
+  .face-nav{
+    display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;
+    margin:30px 0 4px;padding-top:18px;border-top:1.5px solid var(--card-border);
+  }
+  .face-nav .btn{min-height:46px;padding:0 14px;font-size:14.5px}
+  .face-nav input{
+    width:64px;height:46px;font-size:17px;text-align:center;
+    border:1.5px solid var(--card-border);border-radius:12px;
+    background:var(--panel);color:var(--ink);padding:0 4px;
+  }
+  .face-nav input:focus{outline:2px solid var(--indigo);outline-offset:1px}
+
+  /* face list popup */
+  .overlay{
+    position:fixed;inset:0;background:rgba(30,25,15,.45);
+    display:none;align-items:center;justify-content:center;z-index:50;
+    padding:18px;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px),18px);
+  }
+  .overlay.open{display:flex}
+  .popup{
+    background:var(--panel);color:var(--ink);border-radius:16px;
+    width:min(100%,440px);max-height:78vh;display:flex;flex-direction:column;
+    box-shadow:0 10px 34px rgba(0,0,0,.28);overflow:hidden;
+  }
+  .popup-head{
+    display:flex;align-items:center;gap:10px;padding:14px 16px 10px;
+    border-bottom:1.5px solid var(--card-border);
+  }
+  .popup-head h2{margin:0;flex:1}
+  .popup-head .stars{font-size:14px;color:#c9920e;font-weight:700}
+  .popup-close{
+    min-width:44px;min-height:44px;border-radius:10px;border:1.5px solid var(--card-border);
+    background:var(--btn-sub);color:var(--ink);font-size:16px;
+  }
+  .face-grid{
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;
+    padding:14px 16px 18px;overflow-y:auto;
+  }
+  .face-grid button{
+    min-height:52px;border-radius:10px;border:1.5px solid var(--card-border);
+    background:var(--cell);color:var(--ink);font-size:16px;font-weight:700;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  }
+  .face-grid button.current{border-color:var(--indigo);background:var(--active-card)}
+  .face-grid .mark{font-size:13px;color:#c9920e;line-height:1;min-height:13px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>四字熟語クロスワード</h1>
+    <span class="face" id="face-label">第1面</span>
+    <span class="award" id="award" aria-label="クリアの印"></span>
+  </header>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="hint-row">
+    <button class="btn sub" id="reading-btn" type="button">読みヒント</button>
+    <button class="btn sub" id="return-btn" type="button">マスの漢字を戻す</button>
+  </div>
+
+  <div class="board-wrap">
+    <div class="board" id="board" role="grid" aria-label="クロスワード盤面"></div>
+  </div>
+
+  <div class="palette-head"><h2>漢字タイル</h2></div>
+  <p class="palette-guide" id="palette-guide" aria-live="polite"></p>
+  <div class="palette" id="palette" aria-label="漢字タイル一覧"></div>
+
+  <p class="message" id="message" aria-live="polite"></p>
+
+  <div class="actions">
+    <button class="btn" id="check-btn" type="button">答え合わせ</button>
+    <button class="btn sub" id="clear-btn" type="button">全部消す</button>
+    <button class="btn sub" id="answers-btn" type="button" aria-pressed="false">答えを見る</button>
+  </div>
+
+  <h2>ヨコのヒント</h2>
+  <ul class="clue-list" id="list-yoko"></ul>
+
+  <h2>タテのヒント</h2>
+  <ul class="clue-list" id="list-tate"></ul>
+
+  <nav class="face-nav" aria-label="面の移動">
+    <button class="btn sub" id="prev-btn" type="button">前の面</button>
+    <input id="face-input" type="text" inputmode="numeric" pattern="[0-9]*"
+           autocomplete="off" aria-label="面の番号">
+    <button class="btn sub" id="jump-btn" type="button">面へ飛ぶ</button>
+    <button class="btn sub" id="next-btn" type="button">次の面</button>
+    <button class="btn sub" id="list-btn" type="button">面一覧</button>
+  </nav>
+</main>
+
+<div class="overlay" id="overlay">
+  <div class="popup" role="dialog" aria-modal="true" aria-label="面一覧">
+    <div class="popup-head">
+      <h2>面一覧</h2>
+      <span class="stars" id="stars-label"></span>
+      <button class="popup-close" id="popup-close" type="button" aria-label="閉じる">✕</button>
+    </div>
+    <div class="face-grid" id="face-grid"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  // dir: 0 = ヨコ, 1 = タテ. x/y: 0-based start cell.
+  var FACES = [{"face":1,"width":10,"height":10,"entries":[{"no":5792,"kanji":"三日坊主","reading":"みっかぼうず","grade":"4級","x":4,"y":0,"dir":0,"clue":"僧侶の修行をしても三日も続かないということから、飽きやすく長続きしないことやその人のこと。","num":2},{"no":135,"kanji":"異口同音","reading":"いくどうおん","grade":"5級","x":0,"y":2,"dir":0,"clue":"全員が同じことを言うこと。","num":4},{"no":2638,"kanji":"七転八起","reading":"しちてんはっき","grade":"5級","x":6,"y":2,"dir":0,"clue":"七回転んでも八回起き上がるという意味から、何度失敗してもくじけずに奮闘すること。","num":5},{"no":3162,"kanji":"心機一転","reading":"しんきいってん","grade":"5級","x":0,"y":5,"dir":0,"clue":"何かをきっかけに、気持ちがよい方向に切り替わること。","num":7},{"no":301,"kanji":"一蓮托生","reading":"いちれんたくしょう","grade":"準1級","x":6,"y":5,"dir":0,"clue":"極楽浄土に往生して同じ蓮の花の上に生まれ変わるという意味の仏教語。","num":9},{"no":3264,"kanji":"進退両難","reading":"しんたいりょうなん","grade":"5級","x":4,"y":7,"dir":0,"clue":"どうすることもできないこと。","num":11},{"no":1033,"kanji":"花鳥風月","reading":"かちょうふうげつ","grade":"5級","x":1,"y":8,"dir":0,"clue":"季節によって変わる美しい自然の風景。","num":12},{"no":2120,"kanji":"呉越同舟","reading":"ごえつどうしゅう","grade":"準2級","x":2,"y":0,"dir":1,"clue":"互いに仲が悪い人たちや、互いに敵対関係にある人たちが同じ場所にいたり、同じ境遇にあること。","num":1},{"no":2874,"kanji":"主客転倒","reading":"しゅかくてんとう","grade":"4級","x":7,"y":0,"dir":1,"clue":"物事の優先順位、重要性の大小、立場などが逆転すること。","num":3},{"no":178,"kanji":"異体同心","reading":"いたいどうしん","grade":"5級","x":0,"y":2,"dir":1,"clue":"それぞれ異なる体を持っているが、心は強く結ばれていること。","num":4},{"no":1284,"kanji":"起死回生","reading":"きしかいせい","grade":"5級","x":9,"y":2,"dir":1,"clue":"どうすることもできないような危機的状況を一気に好転させること。","num":6},{"no":405,"kanji":"一石二鳥","reading":"いっせきにちょう","grade":"5級","x":2,"y":5,"dir":1,"clue":"一度の行動で二つの利益を得ること。","num":8},{"no":328,"kanji":"一挙両得","reading":"いっきょりょうとく","grade":"5級","x":6,"y":5,"dir":1,"clue":"一つの行動によって、二つの利益を得ること。","num":9},{"no":4764,"kanji":"日進月歩","reading":"にっしんげっぽ","grade":"5級","x":4,"y":6,"dir":1,"clue":"日ごと月ごとに、とどまることなく進歩していくこと。","num":10}]},{"face":2,"width":10,"height":10,"entries":[{"no":4906,"kanji":"白水真人","reading":"はくすいしんじん","grade":"5級","x":0,"y":0,"dir":0,"clue":"後漢が急激に繁栄することを予言した言葉。","num":1},{"no":386,"kanji":"一心同体","reading":"いっしんどうたい","grade":"5級","x":6,"y":1,"dir":0,"clue":"複数の人が心を一つにして、まるで一人の人であるかのように固く結びつくこと。","num":3},{"no":6002,"kanji":"夜郎自大","reading":"やろうじだい","grade":"4級","x":0,"y":2,"dir":0,"clue":"自分の力量も知らずに、偉そうに振舞うこと。","num":4},{"no":84,"kanji":"安心立命","reading":"あんじんりつめい","grade":"5級","x":6,"y":3,"dir":0,"clue":"どんなに困難な場面に遭遇しても心を安らかな状態に保ち、どんな時にも惑わされずに天命をまっとうすること。","num":6},{"no":3029,"kanji":"小人閑居","reading":"しょうじんかんきょ","grade":"準2級","x":3,"y":4,"dir":0,"clue":"つまらない人は、暇になるとよくないことをするものであるということ。","num":8},{"no":4457,"kanji":"天変地異","reading":"てんぺんちい","grade":"5級","x":0,"y":5,"dir":0,"clue":"奇妙な自然現象や自然災害のこと。","num":9},{"no":2539,"kanji":"自業自得","reading":"じごうじとく","grade":"準2級","x":5,"y":6,"dir":0,"clue":"自分が行ったことが自分に返ってくること。","num":10},{"no":1298,"kanji":"喜色満面","reading":"きしょくまんめん","grade":"5級","x":5,"y":9,"dir":0,"clue":"嬉しそうな表情が顔全体に溢れ出ている様子。","num":12},{"no":3126,"kanji":"白河夜船","reading":"しらかわよふね","grade":"5級","x":0,"y":0,"dir":1,"clue":"何も気がつかないほど、ぐっすり寝入っている様子のこと。","num":1},{"no":3556,"kanji":"絶体絶命","reading":"ぜったいぜつめい","grade":"5級","x":9,"y":0,"dir":1,"clue":"どうすることもできない危険な状況にあること。","num":2},{"no":3962,"kanji":"大同小異","reading":"だいどうしょうい","grade":"5級","x":3,"y":2,"dir":1,"clue":"小さな違いがあって完全に同じではないが、ほぼ同じこと。","num":5},{"no":68,"kanji":"安居楽業","reading":"あんきょらくぎょう","grade":"5級","x":6,"y":3,"dir":1,"clue":"今の地位や立場などに満足して、楽しみながら仕事をすること。","num":6},{"no":3718,"kanji":"千変万化","reading":"せんぺんばんか","grade":"4級","x":1,"y":4,"dir":1,"clue":"情勢や状況がさまざまに移り変わり、変化し続けること。","num":7},{"no":4617,"kanji":"得意満面","reading":"とくいまんめん","grade":"5級","x":8,"y":6,"dir":1,"clue":"物事が狙い通りになって、誇らしげな様子が顔いっぱいに表れているさま。","num":11}]},{"face":3,"width":10,"height":10,"entries":[{"no":822,"kanji":"温故知新","reading":"おんこちしん","grade":"5級","x":0,"y":1,"dir":0,"clue":"以前に学習したことや昔の事柄を今一度よく考察して、そこから新たな道理や知識を得ること。","num":2},{"no":3934,"kanji":"大山鳴動","reading":"たいざんめいどう","grade":"5級","x":5,"y":3,"dir":0,"clue":"騒ぎばかりが大きくて、結果は非常に小さいことのたとえ。","num":5},{"no":421,"kanji":"一長一短","reading":"いっちょういったん","grade":"5級","x":0,"y":4,"dir":0,"clue":"人や物には、長所もあれば短所もあるということ。","num":6},{"no":608,"kanji":"海千山千","reading":"うみせんやません","grade":"5級","x":6,"y":5,"dir":0,"clue":"物事の裏も表も知り尽くすほど様々な経験をしたことで、悪い知恵が働くようになること。","num":7},{"no":2630,"kanji":"舌先三寸","reading":"したさきさんずん","grade":"5級","x":0,"y":7,"dir":0,"clue":"口先だけで誠実さがなく、巧みな弁舌のこと。","num":11},{"no":1064,"kanji":"我田引水","reading":"がでんいんすい","grade":"4級","x":5,"y":7,"dir":0,"clue":"他人のことを考えず、自分の利益のみのために行動したり、都合のよい理屈をこねたりすること。","num":12},{"no":2258,"kanji":"五里霧中","reading":"ごりむちゅう","grade":"4級","x":2,"y":9,"dir":0,"clue":"物事の状況が全くわからず、判断に困ること。","num":13},{"no":326,"kanji":"一挙一動","reading":"いっきょいちどう","grade":"5級","x":8,"y":0,"dir":1,"clue":"日常のちょっとした動作や立ち居振る舞いのこと。","num":1},{"no":4104,"kanji":"知行合一","reading":"ちこうごういつ","grade":"5級","x":2,"y":1,"dir":1,"clue":"知識と実践は一体であるということ。","num":3},{"no":877,"kanji":"回山倒海","reading":"かいざんとうかい","grade":"4級","x":6,"y":2,"dir":1,"clue":"山をころがし、海をひっくり返すほど勢いが盛んなこと。","num":4},{"no":338,"kanji":"一口両舌","reading":"いっこうりょうぜつ","grade":"4級","x":0,"y":4,"dir":1,"clue":"前に話した内容と、後で話した内容とが食い違っていること。","num":6},{"no":2414,"kanji":"山紫水明","reading":"さんしすいめい","grade":"4級","x":8,"y":5,"dir":1,"clue":"自然の景観がとても澄み切っていて美しいこと。","num":8},{"no":2409,"kanji":"三三五五","reading":"さんさんごご","grade":"5級","x":2,"y":6,"dir":1,"clue":"少数の人たちが固まって行き来する様子のこと。","num":9},{"no":5817,"kanji":"無我夢中","reading":"むがむちゅう","grade":"4級","x":5,"y":6,"dir":1,"clue":"一つの物事に集中しすぎて、自分のことすら忘れること。","num":10}]},{"face":4,"width":10,"height":10,"entries":[{"no":2847,"kanji":"十人十色","reading":"じゅうにんといろ","grade":"5級","x":2,"y":0,"dir":0,"clue":"性格、好み、考え方などは人それぞれ違うということ。","num":1},{"no":2066,"kanji":"公平無私","reading":"こうへいむし","grade":"5級","x":6,"y":2,"dir":0,"clue":"個人的な利害で動いたり主観で判断したりせず、偏ることなく平等であること。","num":4},{"no":4973,"kanji":"八方美人","reading":"はっぽうびじん","grade":"5級","x":0,"y":3,"dir":0,"clue":"人に悪く思われないように、誰かと接するときは愛想良く振る舞い、相手に調子を合わせること。","num":5},{"no":5248,"kanji":"品行方正","reading":"ひんこうほうせい","grade":"5級","x":3,"y":4,"dir":0,"clue":"考えや行いが正しくきちんとしている様子。","num":7},{"no":3902,"kanji":"大器小用","reading":"たいきしょうよう","grade":"5級","x":6,"y":5,"dir":0,"clue":"優れた才能がある人にくだらない雑務をさせること。","num":9},{"no":551,"kanji":"因小失大","reading":"いんしょうしつだい","grade":"5級","x":5,"y":7,"dir":0,"clue":"目先の小さな利益を得ようとして、大きな損失を出すこと。","num":11},{"no":527,"kanji":"因果応報","reading":"いんがおうほう","grade":"5級","x":4,"y":9,"dir":0,"clue":"よい行いには必ずよい報いがあり、悪い行いには必ず悪い報いがあるということ。","num":12},{"no":2835,"kanji":"十全十美","reading":"じゅうぜんじゅうび","grade":"5級","x":2,"y":0,"dir":1,"clue":"不十分な部分がなく、完全であること。","num":1},{"no":3134,"kanji":"私利私欲","reading":"しりしよく","grade":"5級","x":9,"y":0,"dir":1,"clue":"自分の利益と欲求のことだけを考えて行動すること。","num":2},{"no":2530,"kanji":"四苦八苦","reading":"しくはっく","grade":"5級","x":0,"y":1,"dir":1,"clue":"とても苦労すること。","num":3},{"no":2092,"kanji":"公明正大","reading":"こうめいせいだい","grade":"5級","x":6,"y":2,"dir":1,"clue":"私心を差し挟むことなく、公平に堂々と物事を行うこと。","num":4},{"no":3282,"kanji":"人品骨柄","reading":"じんぴんこつがら","grade":"4級","x":3,"y":3,"dir":1,"clue":"人柄や品格、容姿や身なりのこと。","num":6},{"no":3227,"kanji":"針小棒大","reading":"しんしょうぼうだい","grade":"5級","x":8,"y":4,"dir":1,"clue":"たいしたことがない物事を、実際より大げさに言うこと。","num":8},{"no":25,"kanji":"悪因悪果","reading":"あくいんあっか","grade":"5級","x":5,"y":6,"dir":1,"clue":"元は仏教語で、悪いことをすると必ず悪い報いがあるという意味。","num":10}]},{"face":5,"width":9,"height":10,"entries":[{"no":3628,"kanji":"千載一遇","reading":"せんざいいちぐう","grade":"3級","x":5,"y":0,"dir":0,"clue":"千年に一度あるかないかの絶好の機会のこと。","num":1},{"no":4757,"kanji":"二束三文","reading":"にそくさんもん","grade":"5級","x":0,"y":1,"dir":0,"clue":"売値がとても安いこと。","num":3},{"no":382,"kanji":"一進一退","reading":"いっしんいったい","grade":"5級","x":5,"y":2,"dir":0,"clue":"進んだり退いたりすること。","num":5},{"no":5795,"kanji":"名字帯刀","reading":"みょうじたいとう","grade":"5級","x":2,"y":3,"dir":0,"clue":"江戸時代、武士の特権であった姓を名乗り刀を持つことが、功績や財力などによって平民にも許されたこと。","num":6},{"no":6071,"kanji":"油断大敵","reading":"ゆだんたいてき","grade":"5級","x":4,"y":5,"dir":0,"clue":"気を緩めて注意を怠ると失敗の原因となり危険だという戒め。","num":8},{"no":6041,"kanji":"雄大豪壮","reading":"ゆうだいごうそう","grade":"準2級","x":3,"y":7,"dir":0,"clue":"規模が大きくて、立派なこと。","num":11},{"no":742,"kanji":"鉛刀一割","reading":"えんとういっかつ","grade":"4級","x":0,"y":8,"dir":0,"clue":"普通の人でも力を発揮する時があることのたとえ。","num":12},{"no":420,"kanji":"一朝一夕","reading":"いっちょういっせき","grade":"4級","x":7,"y":0,"dir":1,"clue":"ほんの少しの時間。","num":2},{"no":4779,"kanji":"二律背反","reading":"にりつはいはん","grade":"5級","x":0,"y":1,"dir":1,"clue":"互いに矛盾している二つの命題が、互いに同じだけの合理性や整合性があること。","num":3},{"no":5486,"kanji":"文従字順","reading":"ぶんじゅうじじゅん","grade":"5級","x":3,"y":1,"dir":1,"clue":"筋が通っていて読みやすく、分かりやすい文章のこと。","num":4},{"no":434,"kanji":"一刀両断","reading":"いっとうりょうだん","grade":"5級","x":5,"y":2,"dir":1,"clue":"ためらうことなく、物事をすぐさま決断すること。","num":5},{"no":3091,"kanji":"笑裏蔵刀","reading":"しょうりぞうとう","grade":"5級","x":1,"y":5,"dir":1,"clue":"見た目は優しそうに見えるが、内心はひどく陰険なこと。","num":7},{"no":3920,"kanji":"大言壮語","reading":"たいげんそうご","grade":"準2級","x":6,"y":5,"dir":1,"clue":"実力の伴っていない威勢のいい誇張した話をすること。","num":9},{"no":1686,"kanji":"群雄割拠","reading":"ぐんゆうかっきょ","grade":"4級","x":3,"y":6,"dir":1,"clue":"実力者たちがそれぞれ勢力を持ち、対立すること。","num":10}]},{"face":6,"width":10,"height":10,"entries":[{"no":3587,"kanji":"浅学非才","reading":"せんがくひさい","grade":"4級","x":4,"y":1,"dir":0,"clue":"学問や知識が浅く、才能や能力が乏しいこと。","num":2},{"no":1579,"kanji":"勤倹力行","reading":"きんけんりっこう","grade":"3級","x":2,"y":3,"dir":0,"clue":"しっかりと働いて、質素に暮らしながら力の限り努力すること。","num":7},{"no":6045,"kanji":"有備無患","reading":"ゆうびむかん","grade":"準2級","x":6,"y":4,"dir":0,"clue":"日頃から十分に準備をしておけば、何が起こっても困らないという意味。","num":8},{"no":4253,"kanji":"直情径行","reading":"ちょくじょうけいこう","grade":"5級","x":0,"y":5,"dir":0,"clue":"相手の気持ちや周りの状況を気にすることなく、自分の思うままに行動すること。","num":10},{"no":5381,"kanji":"無事息災","reading":"ぶじそくさい","grade":"5級","x":6,"y":6,"dir":0,"clue":"穏やかで変わったことが特にないこと。","num":12},{"no":821,"kanji":"温厚篤実","reading":"おんこうとくじつ","grade":"3級","x":3,"y":7,"dir":0,"clue":"心が温かく穏やかで、誠実な性格のこと。","num":13},{"no":1637,"kanji":"苦学力行","reading":"くがくりっこう","grade":"5級","x":5,"y":0,"dir":1,"clue":"働いて学資を得て、苦労しながら懸命に勉強すること。","num":1},{"no":2319,"kanji":"才色兼備","reading":"さいしょくけんび","grade":"4級","x":7,"y":1,"dir":1,"clue":"才知と美しい容姿を兼ね備えている女性。","num":3},{"no":4725,"kanji":"内憂外患","reading":"ないゆうがいかん","grade":"準2級","x":9,"y":1,"dir":1,"clue":"国の内側にも外側にも問題や心配事がたくさんあること。","num":4},{"no":3540,"kanji":"節倹力行","reading":"せっけんりっこう","grade":"3級","x":3,"y":2,"dir":1,"clue":"がんばって節約すること。","num":5},{"no":4068,"kanji":"単刀直入","reading":"たんとうちょくにゅう","grade":"5級","x":0,"y":3,"dir":1,"clue":"いきなり本題に入って、重要なことを追及すること。","num":6},{"no":6051,"kanji":"有名無実","reading":"ゆうめいむじつ","grade":"5級","x":6,"y":4,"dir":1,"clue":"名前は立派だが内容が伴っていないこと。","num":8},{"no":5858,"kanji":"無病息災","reading":"むびょうそくさい","grade":"5級","x":8,"y":4,"dir":1,"clue":"病気をすることなく、健康で元気に暮らすこと。","num":9},{"no":3493,"kanji":"積厚流光","reading":"せきこうりゅうこう","grade":"4級","x":4,"y":6,"dir":1,"clue":"蓄積したものが多ければ多いほど、その恩恵は大きいということ。","num":11}]},{"face":7,"width":10,"height":10,"entries":[{"no":1629,"kanji":"空前絶後","reading":"くうぜんぜつご","grade":"5級","x":3,"y":0,"dir":0,"clue":"今までに例がなく、これからも起こることがないような珍しいこと。","num":1},{"no":3631,"kanji":"千差万別","reading":"せんさばんべつ","grade":"4級","x":6,"y":2,"dir":0,"clue":"人や物や事柄には様々な種類や違いがあり、どれひとつをとっても同じものはないということ。","num":4},{"no":265,"kanji":"一望千里","reading":"いちぼうせんり","grade":"5級","x":3,"y":3,"dir":0,"clue":"広い範囲を遠くまで見渡すことができること。","num":6},{"no":203,"kanji":"一言一行","reading":"いちげんいっこう","grade":"5級","x":5,"y":5,"dir":0,"clue":"一つの言葉と一つの行いのこと。","num":7},{"no":2787,"kanji":"縦横無尽","reading":"じゅうおうむじん","grade":"4級","x":0,"y":6,"dir":0,"clue":"思うまま好きなように物事を行う様子。","num":9},{"no":2464,"kanji":"残念無念","reading":"ざんねんむねん","grade":"5級","x":0,"y":8,"dir":0,"clue":"たまらなく悔しいこと。","num":11},{"no":916,"kanji":"快刀乱麻","reading":"かいとうらんま","grade":"準2級","x":5,"y":8,"dir":0,"clue":"複雑な問題を見事に解決すること。","num":12},{"no":3698,"kanji":"前途有望","reading":"ぜんとゆうぼう","grade":"4級","x":4,"y":0,"dir":1,"clue":"将来、成功する可能性が大いにあること。","num":2},{"no":3301,"kanji":"森羅万象","reading":"しんらばんしょう","grade":"準2級","x":8,"y":0,"dir":1,"clue":"この世に存在する全てのものや現象。","num":3},{"no":3726,"kanji":"千里結言","reading":"せんりけつげん","grade":"5級","x":6,"y":2,"dir":1,"clue":"遠く離れた友人と結んだ約束のこと。","num":4},{"no":1552,"kanji":"機略縦横","reading":"きりゃくじゅうおう","grade":"5級","x":1,"y":3,"dir":1,"clue":"状況の変化に合わせて、思いのままに策略をめぐらして用いること。","num":5},{"no":274,"kanji":"一網打尽","reading":"いちもうだじん","grade":"4級","x":3,"y":3,"dir":1,"clue":"悪人や犯罪者などの集団を一気に全て捕まえること。","num":6},{"no":387,"kanji":"一心不乱","reading":"いっしんふらん","grade":"5級","x":7,"y":5,"dir":1,"clue":"他のことに心を奪われることなく、一つのことに集中すること。","num":8},{"no":5853,"kanji":"無二無三","reading":"むにむさん","grade":"5級","x":2,"y":6,"dir":1,"clue":"ただ一つだけで、ほかに代わりになるものがないこと。","num":10}]},{"face":8,"width":10,"height":9,"entries":[{"no":4740,"kanji":"南船北馬","reading":"なんせんほくば","grade":"5級","x":2,"y":0,"dir":0,"clue":"絶え間なくいろいろな所を旅行してまわること。","num":1},{"no":6033,"kanji":"優柔不断","reading":"ゆうじゅうふだん","grade":"4級","x":0,"y":2,"dir":0,"clue":"いつまでもはっきりとせず、決断力に欠けること。","num":4},{"no":2854,"kanji":"十風五雨","reading":"じゅうふうごう","grade":"5級","x":4,"y":3,"dir":0,"clue":"十日ごとに風が吹き、五日ごとに雨が降る、農耕に適した天候のこと。","num":5},{"no":2773,"kanji":"寂光浄土","reading":"じゃっこうじょうど","grade":"準2級","x":1,"y":6,"dir":0,"clue":"仏の住んでいるとされる静かで汚れのない世界のこと。","num":9},{"no":4124,"kanji":"地平天成","reading":"ちへいてんせい","grade":"5級","x":6,"y":6,"dir":0,"clue":"万物が栄え、世の中が平穏に統治されていること。","num":10},{"no":5307,"kanji":"風林火山","reading":"ふうりんかざん","grade":"5級","x":0,"y":8,"dir":0,"clue":"時勢や情勢に合わせた対処の方法のこと。","num":11},{"no":3274,"kanji":"震天動地","reading":"しんてんどうち","grade":"4級","x":5,"y":8,"dir":0,"clue":"大きな事件が起こることのたとえ。","num":12},{"no":4738,"kanji":"南山不落","reading":"なんざんふらく","grade":"5級","x":2,"y":0,"dir":1,"clue":"城や城塞などが堅固で陥落しないことのたとえ。","num":1},{"no":4939,"kanji":"馬耳東風","reading":"ばじとうふう","grade":"4級","x":5,"y":0,"dir":1,"clue":"他人からの注意や批評を聞いても受け入れることなく、全て聞き流すこと。","num":2},{"no":2239,"kanji":"五風十雨","reading":"ごふうじゅうう","grade":"5級","x":7,"y":0,"dir":1,"clue":"五日ごとに風が吹き、十日ごとに雨が降る、農耕に適した天候のこと。","num":3},{"no":2863,"kanji":"十万億土","reading":"じゅうまんおくど","grade":"5級","x":4,"y":3,"dir":1,"clue":"極楽浄土のこと。","num":5},{"no":2211,"kanji":"五体投地","reading":"ごたいとうち","grade":"5級","x":6,"y":3,"dir":1,"clue":"礼拝の形式の一つのことで、頭と両肘、両膝を地面につけて行う礼拝。","num":6},{"no":4399,"kanji":"電光石火","reading":"でんこうせっか","grade":"5級","x":2,"y":5,"dir":1,"clue":"動きが極めて早いこと。","num":7},{"no":1465,"kanji":"驚天動地","reading":"きょうてんどうち","grade":"4級","x":8,"y":5,"dir":1,"clue":"世の中を大変驚かせること。","num":8}]},{"face":9,"width":10,"height":9,"entries":[{"no":1414,"kanji":"急流勇退","reading":"きゅうりゅうゆうたい","grade":"5級","x":3,"y":0,"dir":0,"clue":"官職などを潔く辞めること。","num":2},{"no":3028,"kanji":"生死流転","reading":"しょうじるてん","grade":"準2級","x":0,"y":1,"dir":0,"clue":"生まれては死に、死んでは生まれを何度も繰り返すこと。","num":3},{"no":885,"kanji":"下意上達","reading":"かいじょうたつ","grade":"5級","x":3,"y":3,"dir":0,"clue":"地位や立場が下の者の意見が、上の人にしっかりと理解されること。","num":5},{"no":5893,"kanji":"明珠暗投","reading":"めいしゅあんとう","grade":"準2級","x":1,"y":5,"dir":0,"clue":"どんなに貴重なものでも、人に贈るときに礼を失すれば恨まれることのたとえ。","num":8},{"no":3957,"kanji":"大胆不敵","reading":"だいたんふてき","grade":"3級","x":6,"y":5,"dir":0,"clue":"精神力が強く、決して恐れることがないこと。","num":9},{"no":3002,"kanji":"笑止千万","reading":"しょうしせんばん","grade":"4級","x":0,"y":7,"dir":0,"clue":"この上なくくだらないこと。","num":11},{"no":4634,"kanji":"独断専行","reading":"どくだんせんこう","grade":"5級","x":5,"y":8,"dir":0,"clue":"自分自身で勝手に判断して、勝手に行動すること。","num":12},{"no":371,"kanji":"一生懸命","reading":"いっしょうけんめい","grade":"準2級","x":0,"y":0,"dir":1,"clue":"全力で物事に取り組む様子。","num":1},{"no":1398,"kanji":"急転直下","reading":"きゅうてんちょっか","grade":"5級","x":3,"y":0,"dir":1,"clue":"物事があまり良くない状態から急に良い状態に変わり、解決に向かうこと。","num":2},{"no":3212,"kanji":"仁者無敵","reading":"じんしゃむてき","grade":"5級","x":9,"y":2,"dir":1,"clue":"人徳が備わった人には、敵になる人がいないということ。","num":4},{"no":125,"kanji":"意気投合","reading":"いきとうごう","grade":"5級","x":4,"y":3,"dir":1,"clue":"気持ちや考えが一致すること。","num":6},{"no":4022,"kanji":"達人大観","reading":"たつじんたいかん","grade":"5級","x":6,"y":3,"dir":1,"clue":"物事を深くきわめた人は広く全体を見ることができ、判断を間違えないということ。","num":7},{"no":5884,"kanji":"明鏡止水","reading":"めいきょうしすい","grade":"5級","x":1,"y":5,"dir":1,"clue":"心が清く澄み切っていて邪念のない心境のたとえ。","num":8},{"no":5315,"kanji":"不易流行","reading":"ふえきりゅうこう","grade":"5級","x":8,"y":5,"dir":1,"clue":"松尾芭蕉一門の俳諧の理念の一つで、絶対に変わることがない部分を忘れずに、変化を続けている新しいものを取り入れていくこと。","num":10}]},{"face":10,"width":10,"height":9,"entries":[{"no":5992,"kanji":"約法三章","reading":"やくほうさんしょう","grade":"5級","x":6,"y":0,"dir":0,"clue":"簡単な法や取り決めを作り、それを実施することを民衆と約束すること。","num":2},{"no":4153,"kanji":"昼想夜夢","reading":"ちゅうそうやむ","grade":"5級","x":1,"y":1,"dir":0,"clue":"昼に考えていたことが、夜になって夢になること。","num":4},{"no":4192,"kanji":"朝三暮四","reading":"ちょうさんぼし","grade":"4級","x":5,"y":2,"dir":0,"clue":"目先のわずかな違いや損益にこだわりすぎて、結局は同じ結果になることが理解できないこと。","num":5},{"no":865,"kanji":"外交辞令","reading":"がいこうじれい","grade":"5級","x":2,"y":3,"dir":0,"clue":"相手によく思われるために、口先だけのお世辞や形だけの愛想をよくすること。","num":6},{"no":915,"kanji":"改頭換面","reading":"かいとうかんめん","grade":"3級","x":5,"y":5,"dir":0,"clue":"見た目は変化しても中身が何も変わっていないこと。","num":9},{"no":2523,"kanji":"自給自足","reading":"じきゅうじそく","grade":"5級","x":3,"y":7,"dir":0,"clue":"自分に必要なものを自分でまかない、十分に足りるようにすること。","num":12},{"no":5568,"kanji":"変幻自在","reading":"へんげんじざい","grade":"3級","x":0,"y":8,"dir":0,"clue":"好きなように姿を現したり消したり、思い通りに姿を変えたりすること。","num":13},{"no":1316,"kanji":"奇想天外","reading":"きそうてんがい","grade":"4級","x":2,"y":0,"dir":1,"clue":"通常では思いつかないような奇抜なこと。","num":1},{"no":2394,"kanji":"三寒四温","reading":"さんかんしおん","grade":"5級","x":8,"y":0,"dir":1,"clue":"冬に寒い日が三日ほど続いた後、四日ほど温かくなること。","num":3},{"no":4248,"kanji":"朝令暮改","reading":"ちょうれいぼかい","grade":"4級","x":5,"y":2,"dir":1,"clue":"命令、制令、法律などがたびたび変更され、しっかりと定まらないこと。","num":5},{"no":6294,"kanji":"臨機応変","reading":"りんきおうへん","grade":"5級","x":0,"y":5,"dir":1,"clue":"状況の変化に応じて対処する方法を適切にかえること。","num":7},{"no":2811,"kanji":"自由自在","reading":"じゆうじざい","grade":"5級","x":3,"y":5,"dir":1,"clue":"思ったことが思った通りに出来ること。","num":8},{"no":3368,"kanji":"頭寒足熱","reading":"ずかんそくねつ","grade":"5級","x":6,"y":5,"dir":1,"clue":"頭を冷やして、足を暖めること。","num":10},{"no":5935,"kanji":"面目躍如","reading":"めんもくやくじょ","grade":"3級","x":8,"y":5,"dir":1,"clue":"世間の期待通りの活躍をして、いきいきとしている様子。","num":11}]},{"face":11,"width":10,"height":10,"entries":[{"no":4853,"kanji":"破顔一笑","reading":"はがんいっしょう","grade":"4級","x":3,"y":1,"dir":0,"clue":"にっこりと微笑むこと。","num":4},{"no":2717,"kanji":"自暴自棄","reading":"じぼうじき","grade":"3級","x":6,"y":2,"dir":0,"clue":"やけになって、もうどうなってもいいと将来の希望を捨てたり、投げやりな行動をすること。","num":6},{"no":1099,"kanji":"寡廉鮮恥","reading":"かれんせんち","grade":"準2級","x":1,"y":3,"dir":0,"clue":"心に悪意があって、恥知らずのこと。","num":7},{"no":3457,"kanji":"青天白日","reading":"せいてんはくじつ","grade":"5級","x":0,"y":5,"dir":0,"clue":"雲一つない晴れ渡った青空と輝く太陽のこと。","num":8},{"no":377,"kanji":"一触即発","reading":"いっしょくそくはつ","grade":"4級","x":4,"y":6,"dir":0,"clue":"非常に緊迫した状態のこと。","num":11},{"no":5593,"kanji":"縫衣浅帯","reading":"ほういせんたい","grade":"3級","x":1,"y":8,"dir":0,"clue":"儒者の服のことで、袖の下から腋を縫った服と広い帯のこと。","num":12},{"no":6194,"kanji":"離合集散","reading":"りごうしゅうさん","grade":"4級","x":6,"y":8,"dir":0,"clue":"離れては集まり、集まっては離れたりすること。","num":13},{"no":1935,"kanji":"厚顔無恥","reading":"こうがんむち","grade":"4級","x":4,"y":0,"dir":1,"clue":"恥知らずで、遠慮がない態度のこと。","num":1},{"no":1854,"kanji":"言笑自若","reading":"げんしょうじじゃく","grade":"4級","x":6,"y":0,"dir":1,"clue":"何があっても決して慌てず、落ち着いていることのたとえ。","num":2},{"no":3952,"kanji":"泰然自若","reading":"たいぜんじじゃく","grade":"準2級","x":8,"y":0,"dir":1,"clue":"心が落ち着いていて、冷静さを失うことがないこと。","num":3},{"no":3482,"kanji":"清廉潔白","reading":"せいれんけっぱく","grade":"3級","x":2,"y":2,"dir":1,"clue":"心が清らかで、良心に恥じるようなことがまったくないこと。","num":5},{"no":4366,"kanji":"天衣無縫","reading":"てんいむほう","grade":"3級","x":1,"y":5,"dir":1,"clue":"詩や文章などにわざとらしさがなく、自然で美しいこと。","num":9},{"no":3796,"kanji":"相即不離","reading":"そうそくふり","grade":"4級","x":6,"y":5,"dir":1,"clue":"深すぎて切り離すことができない関係のこと。","num":10},{"no":186,"kanji":"一衣帯水","reading":"いちいたいすい","grade":"5級","x":4,"y":6,"dir":1,"clue":"海や川が間にあって遮られているが、非常に距離が近いこと。","num":11}]},{"face":12,"width":10,"height":10,"entries":[{"no":314,"kanji":"一喜一憂","reading":"いっきいちゆう","grade":"3級","x":3,"y":0,"dir":0,"clue":"物事の状況が変化するたびに喜んだり心配したりすること。","num":1},{"no":4208,"kanji":"長生不死","reading":"ちょうせいふし","grade":"5級","x":0,"y":1,"dir":0,"clue":"いつまでも死なずに生き続けること。","num":3},{"no":3453,"kanji":"生知安行","reading":"せいちあんこう","grade":"5級","x":3,"y":3,"dir":0,"clue":"生まれた時から人としての正しい道を知っていて、苦労することなく実際に行うこと。","num":5},{"no":6223,"kanji":"流星光底","reading":"りゅうせいこうてい","grade":"5級","x":6,"y":5,"dir":0,"clue":"光が一瞬の間だけ輝くこと。","num":9},{"no":6154,"kanji":"落花流水","reading":"らっかりゅうすい","grade":"5級","x":1,"y":6,"dir":0,"clue":"落ちる花と流れていく水のことで、過ぎていく春のこと。","num":10},{"no":2044,"kanji":"荒唐無稽","reading":"こうとうむけい","grade":"2級","x":3,"y":8,"dir":0,"clue":"根拠も何もなく非現実的なこと。","num":12},{"no":1260,"kanji":"危急存亡","reading":"ききゅうそんぼう","grade":"5級","x":0,"y":9,"dir":0,"clue":"危険が迫っていて、生死の瀬戸際で危機的な状況のこと。","num":13},{"no":356,"kanji":"一死七生","reading":"いっししちしょう","grade":"5級","x":3,"y":0,"dir":1,"clue":"天上界で一度死ぬと、人間界で七たび生まれ変わるということ。","num":1},{"no":305,"kanji":"一路平安","reading":"いちろへいあん","grade":"5級","x":5,"y":0,"dir":1,"clue":"旅立つ人の道中の安全を祈る言葉。","num":2},{"no":3417,"kanji":"生死肉骨","reading":"せいしにくこつ","grade":"5級","x":1,"y":1,"dir":1,"clue":"どうすることもできない苦しい状況の者を救うこと。","num":4},{"no":4110,"kanji":"知者楽水","reading":"ちしゃらくすい","grade":"5級","x":4,"y":3,"dir":1,"clue":"知恵のある人は水が流れることを好んで楽しむということ。","num":6},{"no":1908,"kanji":"行雲流水","reading":"こううんりゅうすい","grade":"5級","x":6,"y":3,"dir":1,"clue":"物事に執着せずに、事の成り行きに任せて行動すること。","num":7},{"no":3266,"kanji":"心地光明","reading":"しんちこうめい","grade":"5級","x":8,"y":3,"dir":1,"clue":"心が正しく、清く広いこと。","num":8},{"no":6234,"kanji":"流連荒亡","reading":"りゅうれんこうぼう","grade":"4級","x":3,"y":6,"dir":1,"clue":"家にも帰らず、仕事もせずに酒を飲んだり遊びにふけって無駄に日々を過ごすこと。","num":11}]},{"face":13,"width":10,"height":10,"entries":[{"no":208,"kanji":"一期一会","reading":"いちごいちえ","grade":"準2級","x":4,"y":0,"dir":0,"clue":"一生に一度だけの機会。","num":1},{"no":5460,"kanji":"不立文字","reading":"ふりゅうもんじ","grade":"準2級","x":1,"y":1,"dir":0,"clue":"経典に書かれている教義や教条だけではなく、体験によって伝えることが最も大切であるということ。","num":2},{"no":3619,"kanji":"千古不易","reading":"せんこふえき","grade":"5級","x":4,"y":2,"dir":0,"clue":"永遠に変わらないこと。","num":3},{"no":1636,"kanji":"空理空論","reading":"くうりくうろん","grade":"5級","x":0,"y":4,"dir":0,"clue":"現実とかけ離れていて、実際に役に立たない理論のこと。","num":6},{"no":4733,"kanji":"難行苦行","reading":"なんぎょうくぎょう","grade":"5級","x":6,"y":5,"dir":0,"clue":"非常に苦労すること。","num":9},{"no":4892,"kanji":"白日昇天","reading":"はくじつしょうてん","grade":"3級","x":1,"y":6,"dir":0,"clue":"仙人になること。","num":10},{"no":5021,"kanji":"万古不易","reading":"ばんこふえき","grade":"4級","x":4,"y":7,"dir":0,"clue":"いつまでも変化しないこと。","num":12},{"no":220,"kanji":"一字千金","reading":"いちじせんきん","grade":"5級","x":4,"y":0,"dir":1,"clue":"筆跡や詩文がすぐれていることのたとえ。","num":1},{"no":110,"kanji":"易往易行","reading":"いおういぎょう","grade":"5級","x":7,"y":2,"dir":1,"clue":"阿弥陀如来にすがり南無阿弥陀仏を唱えれば、たやすい修行で極楽往生できるという他力本願の浄土宗の教えのこと。","num":4},{"no":3137,"kanji":"事理明白","reading":"じりめいはく","grade":"5級","x":1,"y":3,"dir":1,"clue":"物事の道理や筋道がはっきりとしていること。","num":5},{"no":3099,"kanji":"諸行無常","reading":"しょぎょうむじょう","grade":"5級","x":9,"y":4,"dir":1,"clue":"世の中は常に変化しており、いつまでも変化しないものや永久に無くならないものはないということ。","num":7},{"no":432,"kanji":"一天万乗","reading":"いってんばんじょう","grade":"4級","x":4,"y":5,"dir":1,"clue":"天子や天皇のこと。","num":8},{"no":4734,"kanji":"難攻不落","reading":"なんこうふらく","grade":"4級","x":6,"y":5,"dir":1,"clue":"非常に攻めることが難しく、容易には陥落しないこと。","num":9},{"no":4760,"kanji":"日常茶飯","reading":"にちじょうさはん","grade":"4級","x":2,"y":6,"dir":1,"clue":"頻繁に起こるような、よくある出来事のこと。","num":11}]},{"face":14,"width":10,"height":10,"entries":[{"no":4063,"kanji":"胆大心小","reading":"たんだいしんしょう","grade":"3級","x":0,"y":1,"dir":0,"clue":"物事を恐れずに行いながらも、小さなことに気を配ること。","num":2},{"no":3407,"kanji":"晴耕雨読","reading":"せいこううどく","grade":"5級","x":1,"y":4,"dir":0,"clue":"田園で心静かにのんびりと気ままな生活をすること。","num":7},{"no":277,"kanji":"一目瞭然","reading":"いちもくりょうぜん","grade":"2級","x":6,"y":5,"dir":0,"clue":"ほんの少し見ただけでも、はっきりとわかること。","num":9},{"no":270,"kanji":"一味同心","reading":"いちみどうしん","grade":"5級","x":3,"y":6,"dir":0,"clue":"同じ目的をもって結束すること。","num":10},{"no":4207,"kanji":"長生久視","reading":"ちょうせいきゅうし","grade":"5級","x":0,"y":7,"dir":0,"clue":"長く生きること。","num":12},{"no":4532,"kanji":"同床異夢","reading":"どうしょういむ","grade":"4級","x":3,"y":8,"dir":0,"clue":"立場や仕事が同じでも、考え方や目的が違うこと。","num":13},{"no":1189,"kanji":"肝胆相照","reading":"かんたんそうしょう","grade":"3級","x":0,"y":0,"dir":1,"clue":"お互いに心の奥深くまで理解しあっていて、打ち解け合っている関係のたとえ。","num":1},{"no":3230,"kanji":"心織筆耕","reading":"しんしょくひっこう","grade":"準2級","x":2,"y":1,"dir":1,"clue":"文章を書くことで生計を立てること。","num":3},{"no":1392,"kanji":"旧態依然","reading":"きゅうたいいぜん","grade":"4級","x":9,"y":2,"dir":1,"clue":"昔の状態のまま、進歩や変化が全くないこと。","num":4},{"no":2885,"kanji":"熟読玩味","reading":"じゅくどくがんみ","grade":"2級","x":4,"y":3,"dir":1,"clue":"文章をしっかりと読んで、その意味を落ち着いてゆっくりと考えて味わうこと。","num":5},{"no":436,"kanji":"一徳一心","reading":"いっとくいっしん","grade":"5級","x":6,"y":3,"dir":1,"clue":"目的や利益が同じ者同士が心を一つにして事にあたること。","num":6},{"no":5868,"kanji":"無明長夜","reading":"むみょうじょうや","grade":"5級","x":0,"y":5,"dir":1,"clue":"煩悩を振り払うことが出来ず、悟りを得ることが出来ない様子。","num":8},{"no":360,"kanji":"一視同仁","reading":"いっしどうじん","grade":"5級","x":3,"y":6,"dir":1,"clue":"差別することなく、全ての人を平等に慈しむこと。","num":10},{"no":4506,"kanji":"同工異曲","reading":"どうこういきょく","grade":"5級","x":5,"y":6,"dir":1,"clue":"手法や技術に大きな差はないが、見た目は違っていること。","num":11}]},{"face":15,"width":10,"height":10,"entries":[{"no":6004,"kanji":"唯一無二","reading":"ゆいいつむに","grade":"準2級","x":0,"y":0,"dir":0,"clue":"世の中に一つだけで他に並ぶものがないもののこと。","num":1},{"no":5506,"kanji":"文武両道","reading":"ぶんぶりょうどう","grade":"5級","x":6,"y":0,"dir":0,"clue":"学問と武道のこと。","num":3},{"no":4876,"kanji":"白眼青眼","reading":"はくがんせいがん","grade":"5級","x":3,"y":2,"dir":0,"clue":"相手によって応対を変えること。","num":5},{"no":2114,"kanji":"高論卓説","reading":"こうろんたくせつ","grade":"3級","x":6,"y":3,"dir":0,"clue":"この上なくすぐれた意見や議論のこと。","num":7},{"no":5540,"kanji":"平身低頭","reading":"へいしんていとう","grade":"5級","x":4,"y":5,"dir":0,"clue":"身をかがめて頭を低く下げ、ひたすら畏まる（かしこまる）こと。","num":8},{"no":902,"kanji":"海内無双","reading":"かいだいむそう","grade":"3級","x":2,"y":7,"dir":0,"clue":"この世で、比べる人がいないくらい優れている人のこと。","num":11},{"no":5958,"kanji":"目指気使","reading":"もくしきし","grade":"5級","x":6,"y":8,"dir":0,"clue":"言葉を使うことなく目配せや顔つきだけで目下の者を酷使すること。","num":12},{"no":6005,"kanji":"唯我独尊","reading":"ゆいがどくそん","grade":"準2級","x":0,"y":0,"dir":1,"clue":"この世で自分だけがすぐれていると増長すること。","num":1},{"no":4748,"kanji":"二河白道","reading":"にがびゃくどう","grade":"準2級","x":3,"y":0,"dir":1,"clue":"仏教での極楽往生へ至るための道のこと。","num":2},{"no":4558,"kanji":"道聴塗説","reading":"どうちょうとせつ","grade":"3級","x":9,"y":0,"dir":1,"clue":"聞いただけで理解していない学問のこと。","num":4},{"no":1152,"kanji":"眼高手低","reading":"がんこうしゅてい","grade":"5級","x":6,"y":2,"dir":1,"clue":"目標は高いが実力が足りないこと。","num":6},{"no":5522,"kanji":"平穏無事","reading":"へいおんぶじ","grade":"3級","x":4,"y":5,"dir":1,"clue":"穏やかで変わったことが特にないこと。","num":8},{"no":4572,"kanji":"頭髪上指","reading":"とうはつじょうし","grade":"4級","x":7,"y":5,"dir":1,"clue":"激しく怒り、髪の毛が逆立つこと。","num":9},{"no":3155,"kanji":"人海戦術","reading":"じんかいせんじゅつ","grade":"5級","x":2,"y":6,"dir":1,"clue":"たくさんの人を使って、仕事や任務を成し遂げようとするやり方。","num":10}]},{"face":16,"width":10,"height":10,"entries":[{"no":318,"kanji":"一騎当千","reading":"いっきとうせん","grade":"3級","x":1,"y":0,"dir":0,"clue":"並外れた能力を持つ勇敢な人のこと。","num":1},{"no":2566,"kanji":"思索生知","reading":"しさくせいち","grade":"準2級","x":4,"y":1,"dir":0,"clue":"道筋を立ててじっくりと追いながら考えると、よい知恵が生まれるということ。","num":3},{"no":4274,"kanji":"沈思黙考","reading":"ちんしもっこう","grade":"4級","x":1,"y":3,"dir":0,"clue":"静かに落ち着いて深く物事を考えること。","num":6},{"no":2645,"kanji":"死中求活","reading":"しちゅうきゅうかつ","grade":"5級","x":6,"y":3,"dir":0,"clue":"死ぬ覚悟を持って、困難に立ち向かうこと。","num":7},{"no":4131,"kanji":"忠君愛国","reading":"ちゅうくんあいこく","grade":"5級","x":0,"y":5,"dir":0,"clue":"君主に忠義を尽くして、国を愛すること。","num":9},{"no":1133,"kanji":"緩急自在","reading":"かんきゅうじざい","grade":"3級","x":6,"y":6,"dir":0,"clue":"物事を思いのままに操ること。","num":11},{"no":1182,"kanji":"完全無欠","reading":"かんぜんむけつ","grade":"5級","x":1,"y":7,"dir":0,"clue":"足りない部分や短所などが全くないこと。","num":13},{"no":3639,"kanji":"千思万考","reading":"せんしばんこう","grade":"4級","x":4,"y":0,"dir":1,"clue":"何度も深く考えること。","num":2},{"no":3476,"kanji":"生離死別","reading":"せいりしべつ","grade":"4級","x":6,"y":1,"dir":1,"clue":"非常に辛い別れのこと。","num":4},{"no":3777,"kanji":"相思相愛","reading":"そうしそうあい","grade":"5級","x":2,"y":2,"dir":1,"clue":"男女がお互いのことを慕い、愛し合っていること。","num":5},{"no":1042,"kanji":"活殺自在","reading":"かっさつじざい","grade":"5級","x":9,"y":3,"dir":1,"clue":"他人を自分の好きなように使うこと。","num":8},{"no":2146,"kanji":"国士無双","reading":"こくしむそう","grade":"3級","x":3,"y":5,"dir":1,"clue":"国の中で最もすぐれている人のこと。","num":10},{"no":1122,"kanji":"緩歌慢舞","reading":"かんかまんぶ","grade":"3級","x":6,"y":6,"dir":1,"clue":"ゆったりとした調子で歌って舞うこと。","num":11},{"no":2558,"kanji":"自己矛盾","reading":"じこむじゅん","grade":"4級","x":8,"y":6,"dir":1,"clue":"同じ人の考えや行動が前後で食い違い、つじつまが合わなくなること。","num":12}]},{"face":17,"width":10,"height":10,"entries":[{"no":2992,"kanji":"上行下効","reading":"じょうこうかこう","grade":"5級","x":6,"y":1,"dir":0,"clue":"上の立場の人が行動すると、下の立場の人はそれを見て学ぶということ。","num":3},{"no":2256,"kanji":"孤立無援","reading":"こりつむえん","grade":"3級","x":3,"y":2,"dir":0,"clue":"たった一人で、誰かの助けも期待できないこと。","num":4},{"no":936,"kanji":"下学上達","reading":"かがくじょうたつ","grade":"5級","x":6,"y":3,"dir":0,"clue":"始めに簡単で身近にあることを学び、少しずつ難しいことを学んでいくこと。","num":6},{"no":2180,"kanji":"古今独歩","reading":"ここんどっぽ","grade":"5級","x":1,"y":4,"dir":0,"clue":"過去から現在まで、比べるものが存在しないほどすぐれていること。","num":7},{"no":4589,"kanji":"東奔西走","reading":"とうほんせいそう","grade":"準2級","x":0,"y":6,"dir":0,"clue":"仕事や用事などの目的を果たすために、いろいろな方向や場所へ忙しく走り回ること。","num":8},{"no":5263,"kanji":"風雲月露","reading":"ふううんげつろ","grade":"4級","x":5,"y":7,"dir":0,"clue":"風に吹かれる雲と月光にひかる露の玉という意味で、詩を作りたくなるような美しい自然の風景のこと。","num":12},{"no":1031,"kanji":"花朝月夕","reading":"かちょうげっせき","grade":"4級","x":3,"y":9,"dir":0,"clue":"春と秋の心地よい天気の時期。","num":13},{"no":941,"kanji":"夏下冬上","reading":"かかとうじょう","grade":"5級","x":8,"y":0,"dir":1,"clue":"炭に火をおこす上手い方法のこと。","num":1},{"no":4639,"kanji":"独立独歩","reading":"どくりつどっぽ","grade":"5級","x":4,"y":1,"dir":1,"clue":"他人の力を借りることなく、自身が信じる道を自身の力だけで進むこと。","num":2},{"no":2973,"kanji":"上援下推","reading":"じょうえんかすい","grade":"4級","x":6,"y":1,"dir":1,"clue":"上の人から目をかけられ、下のものから推薦されること。","num":3},{"no":2179,"kanji":"古今東西","reading":"ここんとうざい","grade":"5級","x":2,"y":3,"dir":1,"clue":"昔から今までの全ての場所。","num":5},{"no":5753,"kanji":"奔南狩北","reading":"ほんなんしゅほく","grade":"準2級","x":1,"y":6,"dir":1,"clue":"天子が災難に巻き込まれないように、北へ南へと逃れること。","num":9},{"no":3805,"kanji":"走馬看花","reading":"そうばかんか","grade":"5級","x":3,"y":6,"dir":1,"clue":"表面だけ見て、本質を理解しないこと。","num":10},{"no":3468,"kanji":"清風明月","reading":"せいふうめいげつ","grade":"5級","x":5,"y":6,"dir":1,"clue":"明るく澄んだ月とすがすがしい風が心地よい静かな夜の様子。","num":11}]},{"face":18,"width":10,"height":10,"entries":[{"no":5434,"kanji":"不得要領","reading":"ふとくようりょう","grade":"5級","x":6,"y":2,"dir":0,"clue":"大切な部分のことがよくわからないこと。","num":3},{"no":417,"kanji":"一知半解","reading":"いっちはんかい","grade":"5級","x":3,"y":3,"dir":0,"clue":"知ってはいるが、完璧には理解していないこと。","num":6},{"no":575,"kanji":"右往左往","reading":"うおうさおう","grade":"5級","x":0,"y":4,"dir":0,"clue":"多くの人が慌てふためいて、右へ行ったり、左に行ったり混乱する様子。","num":7},{"no":304,"kanji":"一路順風","reading":"いちろじゅんぷう","grade":"5級","x":3,"y":5,"dir":0,"clue":"ものごとが順調に進むこと。","num":8},{"no":6379,"kanji":"露往霜来","reading":"ろおうそうらい","grade":"準2級","x":0,"y":6,"dir":0,"clue":"時の流れが早いことのたとえ。","num":10},{"no":758,"kanji":"円満具足","reading":"えんまんぐそく","grade":"5級","x":4,"y":7,"dir":0,"clue":"何一つ欠ける事なく、満ち足りていること。","num":12},{"no":98,"kanji":"安分守己","reading":"あんぶんしゅき","grade":"4級","x":6,"y":9,"dir":0,"clue":"身の程をわきまえて、高望みをしないこと。","num":13},{"no":6331,"kanji":"冷暖自知","reading":"れいだんじち","grade":"5級","x":4,"y":0,"dir":1,"clue":"自分のことは他人から教わらなくても自分自身で分かるということ。","num":1},{"no":179,"kanji":"衣帯不解","reading":"いたいふかい","grade":"5級","x":6,"y":0,"dir":1,"clue":"他のことを忘れるほど、あることに集中すること。","num":2},{"no":6076,"kanji":"要害堅固","reading":"ようがいけんご","grade":"4級","x":8,"y":2,"dir":1,"clue":"外敵からの攻撃を防ぎやすい険しい地勢で、備えがしっかりしていること。","num":4},{"no":2345,"kanji":"左往右往","reading":"さおううおう","grade":"5級","x":1,"y":3,"dir":1,"clue":"多くの人が慌てふためいて、右へ行ったり、左に行ったりして混乱する様子。","num":5},{"no":192,"kanji":"一往一来","reading":"いちおういちらい","grade":"5級","x":3,"y":3,"dir":1,"clue":"行ったり来たりすること。","num":6},{"no":2959,"kanji":"順風満帆","reading":"じゅんぷうまんぱん","grade":"3級","x":5,"y":5,"dir":1,"clue":"特に問題が起きることなく、思い通りに物事が進んでいくこと。","num":9},{"no":4117,"kanji":"知足安分","reading":"ちそくあんぶん","grade":"5級","x":7,"y":6,"dir":1,"clue":"多くのことを望まず、自分の立場や境遇に満足すること。","num":11}]},{"face":19,"width":10,"height":10,"entries":[{"no":5803,"kanji":"無為自然","reading":"むいしぜん","grade":"4級","x":0,"y":1,"dir":0,"clue":"人の手を加えずにあるがままにまかせること。","num":2},{"no":3965,"kanji":"大道不器","reading":"たいどうふき","grade":"5級","x":6,"y":2,"dir":0,"clue":"聖人が行う偉大な道は、普遍的で大きな働きをもつということ。","num":6},{"no":5578,"kanji":"変態百出","reading":"へんたいひゃくしゅつ","grade":"5級","x":1,"y":3,"dir":0,"clue":"次から次へと姿や形が変わること。","num":7},{"no":1345,"kanji":"鬼面仏心","reading":"きめんぶっしん","grade":"4級","x":4,"y":4,"dir":0,"clue":"恐ろしい顔をしているが、性格は穏やかなこと。","num":8},{"no":630,"kanji":"雲散鳥没","reading":"うんさんちょうぼつ","grade":"3級","x":1,"y":5,"dir":0,"clue":"そこに存在していた痕跡すら完全に消え去ってしまうこと。","num":9},{"no":2301,"kanji":"歳寒三友","reading":"さいかんさんゆう","grade":"4級","x":5,"y":6,"dir":0,"clue":"冬に友とすべきもので東洋画の画題としても好まれる松、竹、梅のこと。","num":11},{"no":2791,"kanji":"羞花閉月","reading":"しゅうかへいげつ","grade":"2級","x":2,"y":7,"dir":0,"clue":"容姿が極めて美しいこと 花も恥じらい、月も恥じらい隠れてしまうほどの美女ということから。","num":13},{"no":572,"kanji":"有為転変","reading":"ういてんぺん","grade":"4級","x":1,"y":0,"dir":1,"clue":"この世の全ての現象や存在は常に移り変わり、一定しているものはないということ。","num":1},{"no":3573,"kanji":"世道人心","reading":"せどうじんしん","grade":"5級","x":7,"y":1,"dir":1,"clue":"この世の道徳と、その道徳を守る人たちの心。","num":3},{"no":3904,"kanji":"大器晩成","reading":"たいきばんせい","grade":"5級","x":9,"y":1,"dir":1,"clue":"偉大な人は大成するのが遅く、歳をとってから頭角を現すようになるということ。","num":4},{"no":3217,"kanji":"神出鬼没","reading":"しんしゅつきぼつ","grade":"3級","x":4,"y":2,"dir":1,"clue":"自由に現れたり隠れたりすること。","num":5},{"no":4190,"kanji":"鳥語花香","reading":"ちょうごかこう","grade":"4級","x":3,"y":5,"dir":1,"clue":"のどかな春の景色のこと。","num":10},{"no":2306,"kanji":"歳月不待","reading":"さいげつふたい","grade":"4級","x":5,"y":6,"dir":1,"clue":"年月はあっという間に過ぎていき、人の都合などでは待ってくれないので、時を大切にせよという戒めの語。","num":11},{"no":2403,"kanji":"三綱五常","reading":"さんこうごじょう","grade":"3級","x":7,"y":6,"dir":1,"clue":"儒教の言葉で、人として守るべき道徳と、常に行うべき道義のこと。","num":12}]},{"face":20,"width":10,"height":10,"entries":[{"no":3703,"kanji":"善男善女","reading":"ぜんなんぜんにょ","grade":"4級","x":3,"y":0,"dir":0,"clue":"仏教を信仰する人たちのこと。","num":1},{"no":4850,"kanji":"馬鹿果報","reading":"ばかかほう","grade":"2級","x":3,"y":3,"dir":0,"clue":"思ってもいないことで大きな幸運が手に入ること。","num":4},{"no":5759,"kanji":"本末転倒","reading":"ほんまつてんとう","grade":"4級","x":6,"y":4,"dir":0,"clue":"物事の重要な部分とそうでない部分を逆に捉えてしまうこと。","num":7},{"no":573,"kanji":"有為無常","reading":"ういむじょう","grade":"4級","x":0,"y":6,"dir":0,"clue":"この世の全ての現象や存在は常に移り変わり、はかないものということ。","num":8},{"no":5834,"kanji":"無始無終","reading":"むしむじゅう","grade":"5級","x":5,"y":6,"dir":0,"clue":"始まりも終わりもないこと。","num":10},{"no":2122,"kanji":"古往今来","reading":"こおうこんらい","grade":"5級","x":1,"y":8,"dir":0,"clue":"過去から現在までということ。","num":12},{"no":2924,"kanji":"首尾一貫","reading":"しゅびいっかん","grade":"3級","x":5,"y":9,"dir":0,"clue":"最初から最後まで、態度や方針を変えずに貫き通すこと。","num":13},{"no":3582,"kanji":"善因善果","reading":"ぜんいんぜんか","grade":"5級","x":5,"y":0,"dir":1,"clue":"よい行動をすれば、よい報いがあるということ。","num":2},{"no":3024,"kanji":"生生流転","reading":"しょうじょうるてん","grade":"準2級","x":8,"y":1,"dir":1,"clue":"世の中の全ての物は、次々と生まれては時間の経過とともにいつまでも変化し続けていくという意味。","num":3},{"no":4938,"kanji":"馬氏五常","reading":"ばしごじょう","grade":"5級","x":3,"y":3,"dir":1,"clue":"兄弟全員が優秀なこと。","num":4},{"no":5683,"kanji":"報本反始","reading":"ほうほんはんし","grade":"5級","x":6,"y":3,"dir":1,"clue":"天地や祖先の恩に感謝して恩返しをすること。","num":5},{"no":3808,"kanji":"造反有理","reading":"ぞうはんゆうり","grade":"5級","x":0,"y":4,"dir":1,"clue":"体制に背くことにも、それなりの道理があること。","num":6},{"no":5875,"kanji":"無理往生","reading":"むりおうじょう","grade":"5級","x":2,"y":6,"dir":1,"clue":"自分の言動を強引に相手に承諾させること。","num":9},{"no":2810,"kanji":"終始一貫","reading":"しゅうしいっかん","grade":"3級","x":8,"y":6,"dir":1,"clue":"初めから終わりまで言動や態度を貫き通すこと。","num":11}]},{"face":21,"width":9,"height":10,"entries":[{"no":3936,"kanji":"大死一番","reading":"だいしいちばん","grade":"5級","x":4,"y":1,"dir":0,"clue":"必死の覚悟で物事に取り組むこと。","num":2},{"no":5679,"kanji":"望文生義","reading":"ぼうぶんせいぎ","grade":"5級","x":3,"y":3,"dir":0,"clue":"文字の印象だけで文章の意味や内容を勝手に判断して理解すること。","num":5},{"no":3685,"kanji":"前代未聞","reading":"ぜんだいみもん","grade":"準2級","x":0,"y":4,"dir":0,"clue":"いまだかつて聞いたことがないようなこと。","num":6},{"no":4009,"kanji":"多事多端","reading":"たじたたん","grade":"4級","x":5,"y":5,"dir":0,"clue":"やるべきことが多くて、非常に忙しいこと。","num":7},{"no":347,"kanji":"一切有情","reading":"いっさいうじょう","grade":"4級","x":2,"y":6,"dir":0,"clue":"この世に生きとし生けるものすべてのこと。","num":9},{"no":4010,"kanji":"多事多難","reading":"たじたなん","grade":"5級","x":5,"y":7,"dir":0,"clue":"事件や解決が難しい出来事が非常に多いこと。","num":10},{"no":4940,"kanji":"馬歯徒増","reading":"ばしとぞう","grade":"5級","x":0,"y":8,"dir":0,"clue":"何かを成し遂げるでもなく、無意味に歳をとっていくこと。","num":11},{"no":5024,"kanji":"万死一生","reading":"ばんしいっせい","grade":"4級","x":5,"y":0,"dir":1,"clue":"死ぬ覚悟で事に当たること。","num":1},{"no":4156,"kanji":"中途半端","reading":"ちゅうとはんぱ","grade":"準2級","x":8,"y":2,"dir":1,"clue":"始めたことが最後まで終わっていないこと。","num":3},{"no":1179,"kanji":"冠前絶後","reading":"かんぜんぜつご","grade":"3級","x":0,"y":3,"dir":1,"clue":"他よりも、飛び抜けてすぐれていること。","num":4},{"no":5680,"kanji":"望聞問切","reading":"ぼうぶんもんせつ","grade":"5級","x":3,"y":3,"dir":1,"clue":"東洋医学で最も重要な四つの診療方法。","num":5},{"no":4015,"kanji":"多情多恨","reading":"たじょうたこん","grade":"3級","x":5,"y":5,"dir":1,"clue":"感情に影響を受けやすいために、恨みや悲しみの感情になることが多いこと。","num":7},{"no":4014,"kanji":"多情多感","reading":"たじょうたかん","grade":"5級","x":7,"y":5,"dir":1,"clue":"感情が豊かで、感受性が鋭いこと。","num":8},{"no":271,"kanji":"一味徒党","reading":"いちみととう","grade":"5級","x":2,"y":6,"dir":1,"clue":"同じ志や目的のために集まること。","num":9}]},{"face":22,"width":10,"height":10,"entries":[{"no":5481,"kanji":"粉骨砕身","reading":"ふんこつさいしん","grade":"準2級","x":2,"y":0,"dir":0,"clue":"力の限りを尽くして努力したり働いたりすること。","num":1},{"no":1710,"kanji":"軽挙妄動","reading":"けいきょもうどう","grade":"準2級","x":5,"y":1,"dir":0,"clue":"事の是非を考えることなく、軽率に行動すること。","num":3},{"no":4108,"kanji":"知者不言","reading":"ちしゃふげん","grade":"5級","x":2,"y":2,"dir":0,"clue":"物事を本当に知っている人は、軽々しく言葉に出して説明しようとはしないということ。","num":4},{"no":5110,"kanji":"微言大義","reading":"びげんたいぎ","grade":"4級","x":5,"y":3,"dir":0,"clue":"簡潔な言葉や微妙な言い回しに深い意味や道理を含んでいること。","num":5},{"no":275,"kanji":"一毛不抜","reading":"いちもうふばつ","grade":"4級","x":6,"y":5,"dir":0,"clue":"極めてけちなこと。","num":7},{"no":1015,"kanji":"雅人深致","reading":"がじんしんち","grade":"4級","x":3,"y":6,"dir":0,"clue":"世俗を超越した高尚な人の持っている深い趣のこと。","num":8},{"no":6275,"kanji":"良風美俗","reading":"りょうふうびぞく","grade":"4級","x":0,"y":7,"dir":0,"clue":"美しく、素晴らしい風習や習慣。","num":10},{"no":735,"kanji":"遠水近火","reading":"えんすいきんか","grade":"5級","x":5,"y":8,"dir":0,"clue":"遠い場所にあるものは、差し迫った場面では役に立たないということ。","num":11},{"no":6412,"kanji":"和洋折衷","reading":"わようせっちゅう","grade":"準2級","x":0,"y":9,"dir":0,"clue":"日本と西洋の様式を適度に取り入れて混ぜ合わせること。","num":12},{"no":3172,"kanji":"身軽言微","reading":"しんけいげんび","grade":"4級","x":5,"y":0,"dir":1,"clue":"地位が低いと発言も軽く扱われるということ。","num":2},{"no":4109,"kanji":"知者不惑","reading":"ちしゃふわく","grade":"4級","x":2,"y":2,"dir":1,"clue":"賢い人は物事の道理を理解しているので、判断に迷うことがないということ。","num":4},{"no":1836,"kanji":"言行一致","reading":"げんこういっち","grade":"4級","x":6,"y":3,"dir":1,"clue":"実際に口に出して言ったことと行動が同じであること。","num":6},{"no":1022,"kanji":"雅俗折衷","reading":"がぞくせっちゅう","grade":"準2級","x":3,"y":6,"dir":1,"clue":"上品で趣があることと、下品で低俗なことを取捨して使うこと。","num":8},{"no":3290,"kanji":"深謀遠慮","reading":"しんぼうえんりょ","grade":"3級","x":5,"y":6,"dir":1,"clue":"遠い先のことまで深く考えて、しっかりとした計画を立てること。","num":9}]},{"face":23,"width":10,"height":9,"entries":[{"no":2751,"kanji":"寂滅為楽","reading":"じゃくめついらく","grade":"3級","x":0,"y":2,"dir":0,"clue":"仏教語で煩悩を滅した悟りの境地に、真の安楽があるということ。","num":5},{"no":5039,"kanji":"万水千山","reading":"ばんすいせんざん","grade":"4級","x":6,"y":2,"dir":0,"clue":"多くの山や川のことで、奥深く広大な自然のこと。","num":6},{"no":2478,"kanji":"山容水態","reading":"さんようすいたい","grade":"5級","x":3,"y":3,"dir":0,"clue":"山や川などの美しい自然の風景のこと。","num":7},{"no":4076,"kanji":"端木辞金","reading":"たんぼくじきん","grade":"4級","x":4,"y":5,"dir":0,"clue":"納得のできない金銭は、絶対に受け取らないということ。","num":11},{"no":5163,"kanji":"眉目秀麗","reading":"びもくしゅうれい","grade":"2級","x":1,"y":6,"dir":0,"clue":"顔立ちが美しく整っている様子。","num":12},{"no":6239,"kanji":"良玉精金","reading":"りょうぎょくせいきん","grade":"5級","x":6,"y":7,"dir":0,"clue":"穏やかで純真な性格のたとえ。","num":13},{"no":3235,"kanji":"新進気鋭","reading":"しんしんきえい","grade":"4級","x":2,"y":8,"dir":0,"clue":"新たに現れた、鋭い意気込みがある将来有望な人のこと。","num":14},{"no":3138,"kanji":"支離滅裂","reading":"しりめつれつ","grade":"3級","x":1,"y":0,"dir":1,"clue":"まとまりがなく、ばらばらであること。","num":1},{"no":3213,"kanji":"仁者楽山","reading":"じんしゃらくざん","grade":"5級","x":3,"y":0,"dir":1,"clue":"仁徳のある人は心に余裕があって落ち着いているので、似た様にずっしりと安定している山を好むということ。","num":2},{"no":3640,"kanji":"千姿万態","reading":"せんしばんたい","grade":"4級","x":6,"y":0,"dir":1,"clue":"様々な異なっている姿や様相。","num":3},{"no":117,"kanji":"遺憾千万","reading":"いかんせんばん","grade":"準2級","x":8,"y":0,"dir":1,"clue":"この上なく残念なこと。","num":4},{"no":6088,"kanji":"容姿端麗","reading":"ようしたんれい","grade":"4級","x":4,"y":3,"dir":1,"clue":"顔立ちや姿かたちが美しいこと。","num":8},{"no":3404,"kanji":"精金良玉","reading":"せいきんりょうぎょく","grade":"5級","x":7,"y":4,"dir":1,"clue":"穏やかで純真な性格のたとえ。","num":9},{"no":5934,"kanji":"面目一新","reading":"めんもくいっしん","grade":"5級","x":2,"y":5,"dir":1,"clue":"見た目や内容を新しく変えること。","num":10}]},{"face":24,"width":10,"height":10,"entries":[{"no":1859,"kanji":"厳正中立","reading":"げんせいちゅうりつ","grade":"5級","x":0,"y":3,"dir":0,"clue":"片方に偏ることなく、どちらの敵にも味方にもならないこと。","num":4},{"no":5591,"kanji":"片利共生","reading":"へんりきょうせい","grade":"4級","x":6,"y":3,"dir":0,"clue":"一緒に生活していて、片方だけが利益を得ているが、片方は利益も損害も受けないこと。","num":5},{"no":4075,"kanji":"断編残簡","reading":"だんぺんざんかん","grade":"5級","x":3,"y":4,"dir":0,"clue":"書物の欠片やちょっとした書き物のこと。","num":6},{"no":6334,"kanji":"零丁孤苦","reading":"れいていこく","grade":"3級","x":6,"y":5,"dir":0,"clue":"社会的地位や身分、財産などを失い、身寄りもなく苦労すること。","num":7},{"no":4041,"kanji":"断簡零墨","reading":"だんかんれいぼく","grade":"3級","x":3,"y":6,"dir":0,"clue":"書物の欠片やちょっとした書き物のこと。","num":10},{"no":6164,"kanji":"乱雑無章","reading":"らんざつむしょう","grade":"5級","x":0,"y":7,"dir":0,"clue":"秩序が乱れていることや筋道が立たないこと。","num":11},{"no":32,"kanji":"悪戦苦闘","reading":"あくせんくとう","grade":"4級","x":5,"y":8,"dir":0,"clue":"困難な状況の中で強敵と決死の覚悟で戦うこと。","num":12},{"no":1378,"kanji":"九死一生","reading":"きゅうしいっしょう","grade":"5級","x":9,"y":0,"dir":1,"clue":"助かる見込みがほぼ無い状況で、何とか助かること。","num":1},{"no":90,"kanji":"安宅正路","reading":"あんたくせいろ","grade":"5級","x":1,"y":1,"dir":1,"clue":"仁と義のたとえ。","num":2},{"no":4500,"kanji":"当機立断","reading":"とうきりつだん","grade":"5級","x":3,"y":1,"dir":1,"clue":"機会を逃さないように、即座に決断すること。","num":3},{"no":5567,"kanji":"片簡零墨","reading":"へんかんれいぼく","grade":"3級","x":6,"y":3,"dir":1,"clue":"書物の欠片やちょっとした書き物のこと。","num":5},{"no":2166,"kanji":"孤軍奮闘","reading":"こぐんふんとう","grade":"3級","x":8,"y":5,"dir":1,"clue":"援軍が来ることを期待できない状態で必死に戦うこと。","num":8},{"no":5345,"kanji":"複雑怪奇","reading":"ふくざつかいき","grade":"3級","x":1,"y":6,"dir":1,"clue":"様々な要素が絡み合っていて、理由や原因などがよくわからないこと。","num":9},{"no":4053,"kanji":"断章取義","reading":"だんしょうしゅぎ","grade":"5級","x":3,"y":6,"dir":1,"clue":"自身の都合のいいように解釈するために、他人の書いた文章や詩などから引用すること。","num":10}]},{"face":25,"width":9,"height":10,"entries":[{"no":3696,"kanji":"前途多難","reading":"ぜんとたなん","grade":"4級","x":3,"y":1,"dir":0,"clue":"これから先に、数多くの困難が待っていること。","num":2},{"no":1791,"kanji":"月下氷人","reading":"げっかひょうじん","grade":"5級","x":0,"y":2,"dir":0,"clue":"男女の間に入り、結婚の手助けをする人。","num":3},{"no":444,"kanji":"一飯千金","reading":"いっぱんせんきん","grade":"5級","x":5,"y":3,"dir":0,"clue":"ほんの少しの恩義でも決して忘れず、手厚いお返しをすること。","num":4},{"no":6073,"kanji":"用意周到","reading":"よういしゅうとう","grade":"4級","x":0,"y":4,"dir":0,"clue":"準備に手抜かりがなく、心遣いが行き届いていること。","num":6},{"no":3602,"kanji":"千軍万馬","reading":"せんぐんばんば","grade":"4級","x":5,"y":5,"dir":0,"clue":"この上なく規模の大きい軍隊のこと。","num":8},{"no":3430,"kanji":"誠心誠意","reading":"せいしんせいい","grade":"5級","x":0,"y":6,"dir":0,"clue":"損得を考えず人に尽くそうとする純粋な気持ちのこと。","num":9},{"no":1242,"kanji":"気炎万丈","reading":"きえんばんじょう","grade":"4級","x":3,"y":7,"dir":0,"clue":"燃え上がる炎のように、他を圧倒するほどの意気込みのこと。","num":11},{"no":1777,"kanji":"激濁揚清","reading":"げきだくようせい","grade":"3級","x":1,"y":9,"dir":0,"clue":"悪を取り除き、善を勧めること。","num":12},{"no":245,"kanji":"一諾千金","reading":"いちだくせんきん","grade":"3級","x":8,"y":0,"dir":1,"clue":"決して裏切らない、一度約束したことは守らなければならないというたとえ。","num":1},{"no":3664,"kanji":"前人未到","reading":"ぜんじんみとう","grade":"4級","x":3,"y":1,"dir":1,"clue":"今までに誰一人として成し遂げたことがないこと。","num":2},{"no":3647,"kanji":"千秋万歳","reading":"せんしゅうばんざい","grade":"4級","x":7,"y":3,"dir":1,"clue":"限りなく長い年月。","num":5},{"no":479,"kanji":"意馬心猿","reading":"いばしんえん","grade":"準2級","x":1,"y":4,"dir":1,"clue":"煩悩や情欲などの欲望に、心を乱されて落ち着かないこと。","num":7},{"no":3608,"kanji":"千言万語","reading":"せんげんばんご","grade":"4級","x":5,"y":5,"dir":1,"clue":"極めて多くの言葉のこと。","num":8},{"no":127,"kanji":"意気揚揚","reading":"いきようよう","grade":"3級","x":3,"y":6,"dir":1,"clue":"威勢がよく誇らしげに振る舞う様子。","num":10}]},{"face":26,"width":10,"height":10,"entries":[{"no":5932,"kanji":"面壁九年","reading":"めんぺきくねん","grade":"4級","x":3,"y":1,"dir":0,"clue":"長い期間一つのことに専念してやり遂げること。","num":3},{"no":3724,"kanji":"先憂後楽","reading":"せんゆうこうらく","grade":"3級","x":1,"y":3,"dir":0,"clue":"政治家は、人々よりも先に国のことを心配し、人々が楽しんだ後で自身も楽しむべきだということ。","num":4},{"no":2353,"kanji":"作文三上","reading":"さくぶんさんじょう","grade":"5級","x":6,"y":3,"dir":0,"clue":"文章の構想を考えるのに最も適している三つの場所のこと。","num":5},{"no":3092,"kanji":"小利大損","reading":"しょうりだいそん","grade":"5級","x":0,"y":6,"dir":0,"clue":"少しの利益を得ようとして、大きな利益を逃すこと。","num":8},{"no":3461,"kanji":"盛徳大業","reading":"せいとくたいぎょう","grade":"4級","x":5,"y":6,"dir":0,"clue":"大きくすぐれた徳と大きな事業。","num":10},{"no":2472,"kanji":"三平二満","reading":"さんぺいじまん","grade":"5級","x":3,"y":8,"dir":0,"clue":"十分とはいえないが、それに満足して平穏に生活すること。","num":11},{"no":691,"kanji":"益者三友","reading":"えきしゃさんゆう","grade":"5級","x":0,"y":9,"dir":0,"clue":"自分にとって有益な三種の友人のこと。","num":12},{"no":5674,"kanji":"豊年満作","reading":"ほうねんまんさく","grade":"5級","x":6,"y":0,"dir":1,"clue":"作物のできが非常によく、収穫も多いこと。","num":1},{"no":2875,"kanji":"樹下石上","reading":"じゅかせきじょう","grade":"5級","x":9,"y":0,"dir":1,"clue":"出家して行脚している人の境遇のたとえ。","num":2},{"no":5927,"kanji":"面従後言","reading":"めんじゅうこうげん","grade":"5級","x":3,"y":1,"dir":1,"clue":"直接目の前にいる時は気に入られるように振る舞い、その人がいないところでは、その人のことを悪く言うこと。","num":3},{"no":3591,"kanji":"先義後利","reading":"せんぎこうり","grade":"5級","x":1,"y":3,"dir":1,"clue":"人が守るべき道徳を一番に考えて、利益を二の次に考えること。","num":4},{"no":5360,"kanji":"福徳円満","reading":"ふくとくえんまん","grade":"5級","x":6,"y":5,"dir":1,"clue":"様々なものに恵まれていて、何一つ不満がないこと。","num":6},{"no":3759,"kanji":"創業守成","reading":"そうぎょうしゅせい","grade":"5級","x":8,"y":5,"dir":1,"clue":"事業を新しく起こすよりも、成果を守り続けていくほうが難しいということ。","num":7},{"no":3879,"kanji":"損者三友","reading":"そんしゃさんゆう","grade":"5級","x":3,"y":6,"dir":1,"clue":"関わらないほうがよい三種類の友人のこと。","num":9}]},{"face":27,"width":10,"height":10,"entries":[{"no":948,"kanji":"家給人足","reading":"かきゅうじんそく","grade":"5級","x":3,"y":1,"dir":0,"clue":"安定していて豊かな生活のこと。","num":3},{"no":1772,"kanji":"軽慮浅謀","reading":"けいりょせんぼう","grade":"3級","x":6,"y":2,"dir":0,"clue":"思慮の欠けた考えや作戦。","num":4},{"no":6365,"kanji":"老成持重","reading":"ろうせいじちょう","grade":"5級","x":3,"y":3,"dir":0,"clue":"十分に経験を積んでいて、さらに慎重なこと。","num":5},{"no":5437,"kanji":"不買美田","reading":"ふばいびでん","grade":"5級","x":3,"y":5,"dir":0,"clue":"子孫のためを思って、故意に資産を残さないこと。","num":7},{"no":854,"kanji":"蓋棺事定","reading":"がいかんじてい","grade":"2級","x":0,"y":6,"dir":0,"clue":"その人の生前の評価はあてにならず、死後になってはじめて定まること。","num":9},{"no":1753,"kanji":"軽薄短小","reading":"けいはくたんしょう","grade":"4級","x":4,"y":7,"dir":0,"clue":"人格が薄っぺらで中身がないことを言い表す言葉。","num":12},{"no":1214,"kanji":"玩物喪志","reading":"がんぶつそうし","grade":"2級","x":1,"y":9,"dir":0,"clue":"必要の無いものに夢中になって、大切なことをなおざりにすること。","num":13},{"no":1531,"kanji":"挙足軽重","reading":"きょそくけいちょう","grade":"5級","x":6,"y":0,"dir":1,"clue":"とある人の言動が全体に大きな影響を与えること。","num":1},{"no":5127,"kanji":"皮相浅薄","reading":"ひそうせんぱく","grade":"4級","x":8,"y":0,"dir":1,"clue":"物の見方の底が浅く表面的にしか見ないこと。","num":2},{"no":6362,"kanji":"老少不定","reading":"ろうしょうふじょう","grade":"5級","x":3,"y":3,"dir":1,"clue":"人の寿命は歳に関係なく一定ではないので予見できないということ。","num":5},{"no":4964,"kanji":"抜山蓋世","reading":"ばつざんがいせい","grade":"2級","x":0,"y":4,"dir":1,"clue":"気力が充実していて、盛んな勢いがあること。","num":6},{"no":5122,"kanji":"美人薄命","reading":"びじんはくめい","grade":"4級","x":5,"y":5,"dir":1,"clue":"美しい女性は運に恵まれず短命であることが多いという意味。","num":8},{"no":2581,"kanji":"事事物物","reading":"じじぶつぶつ","grade":"5級","x":2,"y":6,"dir":1,"clue":"一つ一つのあらゆる物事のこと。","num":10},{"no":4112,"kanji":"知小謀大","reading":"ちしょうぼうだい","grade":"3級","x":7,"y":6,"dir":1,"clue":"知力が乏しいにもかかわらず、大きな計画を立てること。","num":11}]},{"face":28,"width":10,"height":10,"entries":[{"no":3253,"kanji":"人跡未踏","reading":"じんせきみとう","grade":"4級","x":1,"y":1,"dir":0,"clue":"人がまだ足を踏み入れたことがないこと。","num":2},{"no":3840,"kanji":"速戦即決","reading":"そくせんそっけつ","grade":"4級","x":6,"y":2,"dir":0,"clue":"短い期間で物事の決着をつけること。","num":4},{"no":3111,"kanji":"諸子百家","reading":"しょしひゃっか","grade":"5級","x":0,"y":3,"dir":0,"clue":"中国の春秋時代に活躍した、たくさんの学者や学派、書物などのこと。","num":5},{"no":3011,"kanji":"常住不断","reading":"じょうじゅうふだん","grade":"5級","x":3,"y":4,"dir":0,"clue":"途切れることなくずっと続いていること。","num":7},{"no":5850,"kanji":"無茶苦茶","reading":"むちゃくちゃ","grade":"5級","x":0,"y":5,"dir":0,"clue":"物事の筋道が立たないこと。","num":9},{"no":6174,"kanji":"乱離拡散","reading":"らんりかくさん","grade":"4級","x":4,"y":7,"dir":0,"clue":"戦争で世の中が乱れて人々が離れ離れになること。","num":12},{"no":5480,"kanji":"分合集散","reading":"ぶんごうしゅうさん","grade":"5級","x":6,"y":9,"dir":0,"clue":"離れては集まり、集まっては離れたりすること。","num":13},{"no":3429,"kanji":"聖人君子","reading":"せいじんくんし","grade":"5級","x":1,"y":0,"dir":1,"clue":"人格、知識ともにすぐれている素晴らしい人物のこと。","num":1},{"no":3260,"kanji":"迅速果断","reading":"じんそくかだん","grade":"準2級","x":6,"y":1,"dir":1,"clue":"物事を思い切りよく速やかに決断し、行動すること。","num":3},{"no":3123,"kanji":"諸法無我","reading":"しょほうむが","grade":"4級","x":0,"y":3,"dir":1,"clue":"仏教の根本的な三つの思想の一つで、この世に存在しているものの全ては、永遠不変の本質はもっていないということ。","num":5},{"no":1002,"kanji":"家常茶飯","reading":"かじょうさはん","grade":"4級","x":3,"y":3,"dir":1,"clue":"毎日起こるようなよくある出来事のこと。","num":6},{"no":5409,"kanji":"不即不離","reading":"ふそくふり","grade":"4級","x":5,"y":4,"dir":1,"clue":"二つのものが近づき過ぎることもなく離れ過ぎることもなく、適度な関係にあること。","num":8},{"no":2809,"kanji":"集散離合","reading":"しゅうさんりごう","grade":"4級","x":7,"y":6,"dir":1,"clue":"離れては集まり、集まっては離れたりすること。","num":10},{"no":632,"kanji":"雲集霧散","reading":"うんしゅうむさん","grade":"4級","x":9,"y":6,"dir":1,"clue":"たくさんのものが集まったり散ったりすること。","num":11}]},{"face":29,"width":10,"height":10,"entries":[{"no":5979,"kanji":"門前成市","reading":"もんぜんせいし","grade":"5級","x":4,"y":0,"dir":0,"clue":"たくさんの人が集まること。","num":1},{"no":146,"kanji":"意在言外","reading":"いざいげんがい","grade":"5級","x":1,"y":1,"dir":0,"clue":"自分の考えを意図的に曖昧にして、相手に推察させること。","num":2},{"no":6407,"kanji":"和衷共済","reading":"わちゅうきょうさい","grade":"準2級","x":6,"y":2,"dir":0,"clue":"心を合わせて協力して物事を行うこと。","num":3},{"no":4943,"kanji":"破綻百出","reading":"はたんひゃくしゅつ","grade":"2級","x":1,"y":3,"dir":0,"clue":"喋れば喋るほどぼろが出ること。","num":5},{"no":5368,"kanji":"不言不語","reading":"ふげんふご","grade":"5級","x":3,"y":5,"dir":0,"clue":"何も言わないこと。","num":8},{"no":5180,"kanji":"百戦錬磨","reading":"ひゃくせんれんま","grade":"準2級","x":0,"y":6,"dir":0,"clue":"実際に何度も戦闘を行って、鍛え上げられていること。","num":10},{"no":5318,"kanji":"不解衣帯","reading":"ふかいいたい","grade":"5級","x":5,"y":7,"dir":0,"clue":"あることに非常に専念すること。","num":12},{"no":5970,"kanji":"門外不出","reading":"もんがいふしゅつ","grade":"5級","x":4,"y":0,"dir":1,"clue":"とても大切な技術や物などを、決して他人に知られないように人に見せ付けたり自慢することなく隠して外に出さないこと。","num":1},{"no":6399,"kanji":"和顔愛語","reading":"わがんあいご","grade":"5級","x":6,"y":2,"dir":1,"clue":"仏教経典で菩薩の態度を表現する言葉で、和やかで親しみやすい態度のこと。","num":3},{"no":1461,"kanji":"共存共栄","reading":"きょうぞんきょうえい","grade":"5級","x":8,"y":2,"dir":1,"clue":"二つ以上のものが対立することなく互いに助け合い、共に栄えること。","num":4},{"no":5209,"kanji":"百古不磨","reading":"ひゃっこふま","grade":"準2級","x":3,"y":3,"dir":1,"clue":"いつまでも消えることなく存在し続けること。","num":6},{"no":6177,"kanji":"力戦奮闘","reading":"りきせんふんとう","grade":"4級","x":1,"y":5,"dir":1,"clue":"力の限り努力すること。","num":7},{"no":5448,"kanji":"不偏不党","reading":"ふへんふとう","grade":"準2級","x":5,"y":5,"dir":1,"clue":"主義や思想にこだわることなく、また特定の党に所属することなく、公平で中立の立場をとること。","num":9},{"no":3742,"kanji":"粗衣粗食","reading":"そいそしょく","grade":"3級","x":7,"y":6,"dir":1,"clue":"貧しい暮らしや質素な生活という意味。","num":11}]},{"face":30,"width":10,"height":10,"entries":[{"no":3263,"kanji":"身体髪膚","reading":"しんたいはっぷ","grade":"4級","x":2,"y":0,"dir":0,"clue":"人の体のあらゆる部分のこと。","num":1},{"no":284,"kanji":"一遊一予","reading":"いちゆういちよ","grade":"5級","x":2,"y":2,"dir":0,"clue":"遊び楽しむこと。","num":2},{"no":3443,"kanji":"青銭万選","reading":"せいせんばんせん","grade":"4級","x":3,"y":5,"dir":0,"clue":"非常にすばらしい文章のたとえ。","num":7},{"no":4895,"kanji":"白砂青松","reading":"はくしゃせいしょう","grade":"4級","x":0,"y":6,"dir":0,"clue":"海岸の美しい景色を言い表す言葉。","num":8},{"no":3996,"kanji":"択言択行","reading":"たくげんたくこう","grade":"3級","x":6,"y":6,"dir":0,"clue":"言葉に出して言った言葉と、実際の行いが道理にかなっていて立派なこと。","num":9},{"no":1962,"kanji":"巧言令色","reading":"こうげんれいしょく","grade":"3級","x":0,"y":8,"dir":0,"clue":"心のこもっていない言葉や取り繕った表情などで、相手に気に入られようとすること。","num":11},{"no":792,"kanji":"応接不暇","reading":"おうせつふか","grade":"4級","x":5,"y":8,"dir":0,"clue":"忙しすぎて、全てを対処することはできないこと。","num":12},{"no":3232,"kanji":"身心一如","reading":"しんしんいちにょ","grade":"準2級","x":2,"y":0,"dir":1,"clue":"肉体と精神は一つのものの両面であり、分けることはできないということ。","num":1},{"no":361,"kanji":"一紙半銭","reading":"いっしはんせん","grade":"5級","x":4,"y":2,"dir":1,"clue":"ごくわずかなことのたとえ。","num":3},{"no":4138,"kanji":"抽黄対白","reading":"ちゅうこうたいはく","grade":"3級","x":0,"y":3,"dir":1,"clue":"美しい文章を創作すること。","num":4},{"no":2892,"kanji":"取捨選択","reading":"しゅしゃせんたく","grade":"3級","x":6,"y":3,"dir":1,"clue":"必要なものだけを取って、不必要なものを捨てること。","num":5},{"no":4891,"kanji":"薄志弱行","reading":"はくしじゃっこう","grade":"4級","x":9,"y":3,"dir":1,"clue":"何かを成そうとする気持ちが弱く、決断力や実行力が乏しいこと。","num":6},{"no":3426,"kanji":"青松落色","reading":"せいしょうらくしょく","grade":"5級","x":3,"y":5,"dir":1,"clue":"交友関係が途切れそうになることのたとえ。","num":7},{"no":1848,"kanji":"言者不知","reading":"げんしゃふち","grade":"5級","x":7,"y":6,"dir":1,"clue":"物事に対して本当に知っている人は、軽々しく言葉に出して説明しようとしないということ。","num":10}]}];
+
+  var LS_KEY = "yoji-crossword-v2";
+  var OLD_LS_KEY = "yoji-crossword-face1-v1";
+
+  function defaultFaceState(){
+    return {placed:{}, revealed:[], hintUsed:false, answerUsed:false,
+            showAnswers:false, award:null};
+  }
+  var store = {face:1, faces:{}};
+  try {
+    var saved = JSON.parse(localStorage.getItem(LS_KEY) || "null");
+    if (saved && typeof saved === "object"){
+      if (saved.face >= 1 && saved.face <= FACES.length) store.face = saved.face;
+      if (saved.faces && typeof saved.faces === "object") store.faces = saved.faces;
+    }
+  } catch (err) { /* fresh start */ }
+
+  function save(){
+    try { localStorage.setItem(LS_KEY, JSON.stringify(store)); } catch (err) {}
+  }
+  function faceState(n){
+    if (!store.faces[n] || typeof store.faces[n] !== "object") store.faces[n] = defaultFaceState();
+    var s = store.faces[n];
+    if (!s.placed || typeof s.placed !== "object") s.placed = {};
+    if (!Array.isArray(s.revealed)) s.revealed = [];
+    s.hintUsed = !!s.hintUsed;
+    s.answerUsed = !!s.answerUsed;
+    s.showAnswers = !!s.showAnswers;
+    if (s.award !== "star" && s.award !== "check") s.award = null;
+    return s;
+  }
+
+  // Deterministic shuffle (seeded by face number) so tile order is stable.
+  function shuffledTiles(tiles, faceNum){
+    var a = tiles.slice();
+    var seed = (faceNum * 2654435761) >>> 0;
+    function rnd(){
+      seed = (seed + 0x6D2B79F5) >>> 0;
+      var t = seed;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    for (var i = a.length - 1; i > 0; i--){
+      var j = Math.floor(rnd() * (i + 1));
+      var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+    }
+    return a;
+  }
+
+  // Per-face derived data, rebuilt on face change.
+  var face = null;       // raw face object
+  var entries = [];      // entries with id + cells
+  var byId = {};
+  var cellMap = {};      // "x,y" -> {answer, numLabel, entryIds:[]}
+  var tiles = [];        // {id, ch} one per playable cell, duplicates separate
+  var tileById = {};
+  var paletteOrder = []; // tiles in shuffled display order
+
+  var state = null;      // current face state (inside store)
+  var selectedId = null;
+  var selCell = {x:0, y:0};
+  var pickedTile = null; // tile id picked up from the palette
+  var pendingCell = false; // a cell was tapped first; next tile tap snaps into it
+  var wrongCells = {};
+
+  function buildFace(n){
+    face = FACES[n - 1];
+    entries = face.entries.map(function(e){
+      var copy = {num:e.num, dir:e.dir, x:e.x, y:e.y, kanji:e.kanji,
+                  reading:e.reading, clue:e.clue, id:e.num + "-" + e.dir, cells:[]};
+      for (var i = 0; i < 4; i++){
+        copy.cells.push({x: e.x + (e.dir === 0 ? i : 0),
+                         y: e.y + (e.dir === 1 ? i : 0), ch: e.kanji[i]});
+      }
+      return copy;
+    });
+    byId = {};
+    entries.forEach(function(e){ byId[e.id] = e; });
+    cellMap = {};
+    entries.forEach(function(e){
+      e.cells.forEach(function(c, i){
+        var k = c.x + "," + c.y;
+        if (!cellMap[k]) cellMap[k] = {answer:c.ch, numLabel:null, entryIds:[]};
+        cellMap[k].entryIds.push(e.id);
+        if (i === 0) cellMap[k].numLabel = e.num;
+      });
+    });
+    var keys = Object.keys(cellMap).sort(function(a, b){
+      var pa = a.split(","), pb = b.split(",");
+      return (pa[1] - pb[1]) || (pa[0] - pb[0]);
+    });
+    tiles = keys.map(function(k, i){ return {id:i, ch:cellMap[k].answer}; });
+    tileById = {};
+    tiles.forEach(function(t){ tileById[t.id] = t; });
+    paletteOrder = shuffledTiles(tiles, n);
+
+    state = faceState(n);
+    // Drop placed tiles that no longer make sense.
+    var usedIds = {};
+    Object.keys(state.placed).forEach(function(k){
+      var id = state.placed[k];
+      if (!cellMap[k] || !tileById[id] || usedIds[id]) delete state.placed[k];
+      else usedIds[id] = true;
+    });
+    state.revealed = state.revealed.filter(function(id){ return byId[id]; });
+
+    var first = entries.slice().sort(function(a,b){ return a.num - b.num || a.dir - b.dir; })[0];
+    selectedId = first.id;
+    selCell = {x:first.x, y:first.y};
+    pickedTile = null;
+    pendingCell = false;
+    wrongCells = {};
+  }
+
+  // Migrate face-1 progress from the typing version, if present.
+  (function migrate(){
+    if (store.faces[1]) return;
+    try {
+      var old = JSON.parse(localStorage.getItem(OLD_LS_KEY) || "null");
+      if (!old || typeof old !== "object" || !old.cells) return;
+      buildFace(1);
+      var s = faceState(1);
+      var freeByChar = {};
+      tiles.forEach(function(t){
+        (freeByChar[t.ch] = freeByChar[t.ch] || []).push(t.id);
+      });
+      Object.keys(old.cells).forEach(function(k){
+        var ch = old.cells[k];
+        if (cellMap[k] && freeByChar[ch] && freeByChar[ch].length){
+          s.placed[k] = freeByChar[ch].shift();
+        }
+      });
+      if (Array.isArray(old.revealed)) s.revealed = old.revealed.filter(function(id){ return byId[id]; });
+      s.hintUsed = !!old.hintUsed;
+      s.answerUsed = !!old.answerUsed;
+      s.showAnswers = !!old.showAnswers;
+      if (old.award === "star" || old.award === "check") s.award = old.award;
+      save();
+    } catch (err) { /* nothing to migrate */ }
+  })();
+
+  var boardEl = document.getElementById("board");
+  var cardsEl = document.getElementById("cards");
+  var paletteEl = document.getElementById("palette");
+  var guideEl = document.getElementById("palette-guide");
+  var messageEl = document.getElementById("message");
+  var awardEl = document.getElementById("award");
+  var faceLabelEl = document.getElementById("face-label");
+  var answersBtn = document.getElementById("answers-btn");
+  var returnBtn = document.getElementById("return-btn");
+  var prevBtn = document.getElementById("prev-btn");
+  var nextBtn = document.getElementById("next-btn");
+  var faceInput = document.getElementById("face-input");
+  var overlayEl = document.getElementById("overlay");
+
+  function selected(){ return byId[selectedId]; }
+  function dirLabel(dir){ return dir === 0 ? "ヨコ" : "タテ"; }
+  function entryAt(x, y, dir){
+    var ids = (cellMap[x + "," + y] || {}).entryIds || [];
+    for (var i = 0; i < ids.length; i++) if (byId[ids[i]].dir === dir) return byId[ids[i]];
+    return null;
+  }
+  function setMessage(html){ messageEl.innerHTML = html || ""; }
+  function usedTileIds(){
+    var used = {};
+    Object.keys(state.placed).forEach(function(k){ used[state.placed[k]] = true; });
+    return used;
+  }
+
+  function goToFace(n){
+    n = Math.max(1, Math.min(FACES.length, n));
+    store.face = n;
+    buildFace(n);
+    setMessage("");
+    save(); render();
+    window.scrollTo(0, 0);
+  }
+
+  function selectEntry(entry, cell){
+    selectedId = entry.id;
+    selCell = cell ? {x:cell.x, y:cell.y} : {x:entry.x, y:entry.y};
+    render();
+  }
+
+  function render(){
+    faceLabelEl.textContent = "第" + store.face + "面";
+    renderAward(); renderCards(); renderBoard(); renderPalette(); renderLists();
+    answersBtn.setAttribute("aria-pressed", state.showAnswers ? "true" : "false");
+    returnBtn.disabled = !(selCell.x + "," + selCell.y in state.placed);
+    prevBtn.disabled = store.face <= 1;
+    nextBtn.disabled = store.face >= FACES.length;
+  }
+  function renderAward(){
+    awardEl.textContent = state.award === "star" ? "★" : state.award === "check" ? "✓" : "";
+    awardEl.setAttribute("aria-label",
+      state.award === "star" ? "ヒントなしでクリア" :
+      state.award === "check" ? "クリア" : "クリアの印");
+  }
+  function renderCards(){
+    var pair = [entryAt(selCell.x, selCell.y, 0), entryAt(selCell.x, selCell.y, 1)].filter(Boolean);
+    cardsEl.className = "cards" + (pair.length === 2 ? " two" : "");
+    cardsEl.innerHTML = "";
+    pair.forEach(function(e){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "card" + (e.id === selectedId ? " active" : "");
+      b.setAttribute("aria-pressed", e.id === selectedId ? "true" : "false");
+      var label = document.createElement("div");
+      label.className = "label";
+      label.textContent = e.num + " " + dirLabel(e.dir);
+      var meaning = document.createElement("div");
+      meaning.className = "meaning";
+      meaning.textContent = e.clue;
+      b.appendChild(label); b.appendChild(meaning);
+      if (state.revealed.indexOf(e.id) !== -1){
+        var r = document.createElement("div");
+        r.className = "reading";
+        r.textContent = e.reading;
+        b.appendChild(r);
+      }
+      b.addEventListener("click", function(){ selectEntry(e, selCell); });
+      cardsEl.appendChild(b);
+    });
+  }
+  function renderBoard(){
+    var inEntry = {};
+    selected().cells.forEach(function(c){ inEntry[c.x + "," + c.y] = true; });
+    boardEl.style.gridTemplateColumns = "repeat(" + face.width + ",1fr)";
+    boardEl.style.aspectRatio = face.width + " / " + face.height;
+    boardEl.innerHTML = "";
+    for (var y = 0; y < face.height; y++){
+      for (var x = 0; x < face.width; x++){
+        var k = x + "," + y;
+        var info = cellMap[k];
+        var cell = document.createElement(info ? "button" : "div");
+        if (!info){
+          cell.className = "cell blocked";
+          cell.setAttribute("aria-hidden", "true");
+        } else {
+          cell.type = "button";
+          cell.dataset.key = k;
+          cell.className = "cell"
+            + (inEntry[k] ? " in-entry" : "")
+            + (selCell.x === x && selCell.y === y ? " sel" : "")
+            + (wrongCells[k] ? " wrong" : "");
+          cell.setAttribute("role", "gridcell");
+          var placedId = state.placed[k];
+          var ch = placedId !== undefined ? tileById[placedId].ch : "";
+          cell.setAttribute("aria-label", (info.numLabel ? info.numLabel + "番のマス" : "マス")
+            + (ch ? "、" + ch : ""));
+          if (info.numLabel){
+            var n = document.createElement("span");
+            n.className = "num"; n.textContent = info.numLabel;
+            cell.appendChild(n);
+          }
+          var chEl = document.createElement("span");
+          chEl.className = "ch"; chEl.textContent = ch;
+          cell.appendChild(chEl);
+          (function(cx, cy){
+            cell.addEventListener("click", function(){ onCellTap(cx, cy); });
+          })(x, y);
+        }
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+  function renderPalette(){
+    var used = usedTileIds();
+    var remaining = tiles.length - Object.keys(state.placed).length;
+    if (pickedTile !== null){
+      guideEl.innerHTML = "「<strong>" + tileById[pickedTile].ch +
+        "</strong>」を選んだよ。入れたいマスをタップしてね。";
+    } else if (pendingCell){
+      guideEl.textContent = "マスを選んだよ。下の漢字タイルをタップすると吸着するよ。";
+    } else {
+      guideEl.textContent = "漢字タイルをタップして、マスに吸着させよう（残り " + remaining + " 枚）。";
+    }
+    paletteEl.innerHTML = "";
+    paletteOrder.forEach(function(t){
+      var b = document.createElement("button");
+      b.type = "button";
+      var isUsed = !!used[t.id];
+      b.className = "tile" + (isUsed ? " used" : "") + (pickedTile === t.id ? " picked" : "");
+      b.textContent = t.ch;
+      b.disabled = isUsed;
+      b.setAttribute("aria-label", "漢字タイル " + t.ch + (isUsed ? "（使用済み）" : ""));
+      b.setAttribute("aria-pressed", pickedTile === t.id ? "true" : "false");
+      b.addEventListener("click", function(){ onTileTap(t.id); });
+      paletteEl.appendChild(b);
+    });
+  }
+  function renderLists(){
+    [0, 1].forEach(function(dir){
+      var ul = document.getElementById(dir === 0 ? "list-yoko" : "list-tate");
+      ul.innerHTML = "";
+      entries.filter(function(e){ return e.dir === dir; })
+        .sort(function(a,b){ return a.num - b.num; })
+        .forEach(function(e){
+          var li = document.createElement("li");
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = e.id === selectedId ? "active" : "";
+          var n = document.createElement("span");
+          n.className = "n"; n.textContent = e.num;
+          b.appendChild(n);
+          b.appendChild(document.createTextNode(e.clue));
+          if (state.showAnswers){
+            var ans = document.createElement("span");
+            ans.className = "ans";
+            ans.textContent = e.kanji + "（" + e.reading + "）";
+            b.appendChild(ans);
+          }
+          b.addEventListener("click", function(){
+            pendingCell = false;
+            selectEntry(e, {x:e.x, y:e.y});
+            var reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+            boardEl.scrollIntoView({behavior: reduce ? "auto" : "smooth", block:"center"});
+          });
+          li.appendChild(b);
+          ul.appendChild(li);
+        });
+    });
+  }
+
+  function placeTile(tileId, x, y){
+    var k = x + "," + y;
+    state.placed[k] = tileId; // any tile that was here returns to the palette
+    pickedTile = null;
+    pendingCell = false;
+    wrongCells = {};
+    setMessage("");
+    // Keep the current direction when possible.
+    var cur = selected();
+    var next = (cur.dir === 0 ? entryAt(x, y, 0) : entryAt(x, y, 1))
+      || entryAt(x, y, 0) || entryAt(x, y, 1);
+    if (next) selectedId = next.id;
+    selCell = {x:x, y:y};
+    save(); render();
+    var cellEl = boardEl.querySelector('[data-key="' + k + '"]');
+    if (cellEl) cellEl.classList.add("snap");
+  }
+
+  function onTileTap(tileId){
+    if (usedTileIds()[tileId]) return;
+    if (pickedTile === tileId){
+      pickedTile = null;
+      render();
+      return;
+    }
+    if (pendingCell){
+      placeTile(tileId, selCell.x, selCell.y);
+      return;
+    }
+    pickedTile = tileId;
+    render();
+  }
+
+  function onCellTap(x, y){
+    if (pickedTile !== null){
+      placeTile(pickedTile, x, y);
+      return;
+    }
+    var yoko = entryAt(x, y, 0), tate = entryAt(x, y, 1);
+    var sameCell = selCell.x === x && selCell.y === y;
+    pendingCell = true;
+    if (sameCell && yoko && tate){
+      selectEntry(selected().dir === 0 ? tate : yoko, {x:x, y:y});
+      return;
+    }
+    var cur = selected();
+    var next = (cur.dir === 0 ? yoko : tate) || yoko || tate;
+    if (next) selectEntry(next, {x:x, y:y});
+  }
+
+  document.getElementById("reading-btn").addEventListener("click", function(){
+    var e = selected();
+    state.hintUsed = true;
+    if (state.revealed.indexOf(e.id) === -1) state.revealed.push(e.id);
+    save(); render();
+  });
+
+  returnBtn.addEventListener("click", function(){
+    var k = selCell.x + "," + selCell.y;
+    if (!(k in state.placed)) return;
+    delete state.placed[k];
+    wrongCells = {};
+    pendingCell = true;
+    setMessage("");
+    save(); render();
+  });
+
+  document.getElementById("check-btn").addEventListener("click", function(){
+    var filled = 0, correct = 0, total = Object.keys(cellMap).length;
+    wrongCells = {};
+    Object.keys(cellMap).forEach(function(k){
+      var id = state.placed[k];
+      if (id === undefined) return;
+      filled++;
+      if (tileById[id].ch === cellMap[k].answer) correct++;
+      else wrongCells[k] = true;
+    });
+    if (filled === 0){
+      setMessage("まだタイルが入ってないよ。ヒントを見て置いてみてね。");
+      renderBoard();
+      return;
+    }
+    if (correct === total){
+      var clean = !state.hintUsed && !state.answerUsed;
+      if (state.award !== "star") state.award = clean ? "star" : "check";
+      setMessage(clean
+        ? "<strong>完成です！</strong>ヒントなしで全部合ってるよ ★"
+        : "<strong>完成です！</strong>全部合ってるよ ✓");
+      save(); render();
+      return;
+    }
+    setMessage("置いた " + filled + " マスのうち、<strong>" + correct + " マス</strong>合ってるよ。"
+      + (filled < total ? "残り " + (total - filled) + " マス。" : ""));
+    renderBoard();
+  });
+
+  document.getElementById("clear-btn").addEventListener("click", function(){
+    state.placed = {};
+    state.revealed = [];
+    state.hintUsed = false;
+    state.answerUsed = false;
+    state.showAnswers = false;
+    pickedTile = null;
+    pendingCell = false;
+    wrongCells = {};
+    setMessage("全部消したよ。最初からどうぞ。");
+    save(); render();
+  });
+
+  answersBtn.addEventListener("click", function(){
+    state.showAnswers = !state.showAnswers;
+    if (state.showAnswers) state.answerUsed = true;
+    save(); render();
+  });
+
+  prevBtn.addEventListener("click", function(){ goToFace(store.face - 1); });
+  nextBtn.addEventListener("click", function(){ goToFace(store.face + 1); });
+  function jump(){
+    var n = parseInt(faceInput.value, 10);
+    if (isNaN(n) || n < 1 || n > FACES.length){
+      setMessage("面は 1 から " + FACES.length + " までだよ。");
+      return;
+    }
+    faceInput.value = "";
+    goToFace(n);
+  }
+  document.getElementById("jump-btn").addEventListener("click", jump);
+  faceInput.addEventListener("keydown", function(ev){
+    if (ev.key === "Enter"){ ev.preventDefault(); jump(); }
+  });
+
+  function renderFaceGrid(){
+    var grid = document.getElementById("face-grid");
+    grid.innerHTML = "";
+    var stars = 0;
+    for (var n = 1; n <= FACES.length; n++){
+      var s = store.faces[n];
+      var award = s && (s.award === "star" || s.award === "check") ? s.award : null;
+      if (award === "star") stars++;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = n === store.face ? "current" : "";
+      var num = document.createElement("span");
+      num.textContent = n;
+      var mark = document.createElement("span");
+      mark.className = "mark";
+      mark.textContent = award === "star" ? "★" : award === "check" ? "✓" : "";
+      b.appendChild(num); b.appendChild(mark);
+      b.setAttribute("aria-label", "第" + n + "面" +
+        (award === "star" ? "、ヒントなしでクリア" : award === "check" ? "、クリア" : ""));
+      (function(target){
+        b.addEventListener("click", function(){
+          closePopup();
+          goToFace(target);
+        });
+      })(n);
+      grid.appendChild(b);
+    }
+    document.getElementById("stars-label").textContent = "★ " + stars + " / " + FACES.length;
+  }
+  function openPopup(){
+    renderFaceGrid();
+    overlayEl.classList.add("open");
+  }
+  function closePopup(){
+    overlayEl.classList.remove("open");
+  }
+  document.getElementById("list-btn").addEventListener("click", openPopup);
+  document.getElementById("popup-close").addEventListener("click", closePopup);
+  overlayEl.addEventListener("click", function(ev){
+    if (ev.target === overlayEl) closePopup();
+  });
+  document.addEventListener("keydown", function(ev){
+    if (ev.key === "Escape") closePopup();
+  });
+
+  buildFace(store.face);
+  render();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').then(reg => { reg.update(); }).catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
